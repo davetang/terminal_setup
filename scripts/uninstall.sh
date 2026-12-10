@@ -15,7 +15,7 @@ bins=(bat eza fd rg sd dust duf procs btop delta hyperfine
       jq yq mlr csvtk seqkit duckdb
       fzf zoxide atuin yazi ya broot
       starship direnv
-      just chezmoi xh tldr lazygit uv uvx
+      just chezmoi age age-keygen age-inspect xh tldr lazygit uv uvx
       shellcheck shfmt ruff air jarl
       gh tea pandoc viddy ollama sendcb notify notify-hook.sh showimg termcheck trip tt ttyper
       screen go gofmt java javac jar jshell rig)

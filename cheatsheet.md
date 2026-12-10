@@ -21,6 +21,7 @@ for more examples once installed.
 - [Navigation & finding](#navigation--finding)
 - [Prompt, env, HTTP, docs](#prompt-env-http-docs)
 - [Project tasks & dotfiles](#project-tasks--dotfiles)
+- [Encryption (age)](#encryption-age)
 - [Shell & multiplexer](#shell--multiplexer)
 - [Clipboard (sendcb, xclip)](#clipboard-sendcb-xclip)
 - [Notifications (notify)](#notifications-notify)
@@ -479,6 +480,27 @@ just build                  # run a named recipe
 chezmoi init                # start managing dotfiles
 chezmoi add ~/.bashrc       # track a file
 chezmoi apply               # sync changes to $HOME
+```
+
+## Encryption (age)
+
+`age-keygen` makes post-quantum keys by default, and since 1.4 `age` warns
+whenever a file is encrypted to or decrypted with a classic X25519 or SSH key:
+upstream's advice is new post-quantum keys, and re-encrypting older files. Those
+public keys are about 2,000 characters long, so pass them in a file with `-R`
+rather than on the command line with `-r`.
+
+```sh
+age-keygen -o key.txt       # new key pair, written 0600; the public key goes to stderr
+age-keygen -y key.txt > recipients.txt   # the public key alone, to hand out
+age -R recipients.txt -o notes.txt.age notes.txt   # encrypt
+age -d -i key.txt notes.txt.age          # decrypt to stdout
+age -e -i key.txt notes.txt > notes.txt.age   # encrypt to your own key, no recipients file
+age -p notes.txt > notes.txt.age         # passphrase instead (leave it blank for a generated one)
+tar czf - dir | age -R recipients.txt > dir.tar.gz.age   # a whole directory
+age -a -R recipients.txt notes.txt       # ASCII armour, to paste into email or chat
+age-keygen | age -p -o key.age           # passphrase-protect the key itself; -i key.age then prompts
+age-inspect notes.txt.age   # recipient types, post-quantum or not, sizes; needs no key
 ```
 
 ## Shell & multiplexer

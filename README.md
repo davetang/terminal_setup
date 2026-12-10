@@ -126,6 +126,7 @@ reports whether you have them.
 | **direnv** | per-directory environments | binary |
 | **just** | friendlier `make` for tasks | binary |
 | **chezmoi** | dotfile manager | binary |
+| **age** (+`age-keygen`, `age-inspect`) | file encryption to keys or a passphrase, no keyring or config (`gpg -e`/`gpg -c` for files) | binary |
 | **xh** | ergonomic HTTP client (curl alt) | binary |
 | **tldr** (tealdeer) | example-first man pages | binary |
 | **lazygit** | git TUI (stage/commit/branch/rebase) | binary |

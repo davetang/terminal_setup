@@ -49,6 +49,12 @@ direnv	direnv/direnv	direnv\.linux-amd64$
 # --- project / dotfiles / misc ---
 just	casey/just	just-[0-9.]+-x86_64-unknown-linux-musl\.tar\.gz$
 chezmoi	twpayne/chezmoi	chezmoi_[0-9.]+_linux_amd64\.tar\.gz$
+# age encrypts files. The tarball unpacks to age/ with seven static Go binaries;
+# take the three commands and leave the four age-plugin-* ones: pq, tag and tagpq
+# only teach *older* age clients what v1.3+ does natively, and batchpass is the
+# scripted-passphrase plugin upstream says most people don't need. The $ anchor
+# keeps the regex off each asset's .proof sibling.
+age	FiloSottile/age	age-v[0-9.]+-linux-amd64\.tar\.gz$	age age-keygen age-inspect
 xh	ducaale/xh	xh-v[0-9.]+-x86_64-unknown-linux-(musl|gnu)\.tar\.gz$
 tldr	dbrgn/tealdeer	tealdeer-linux-x86_64-musl$
 lazygit	jesseduffield/lazygit	lazygit_[0-9.]+_[Ll]inux_x86_64\.tar\.gz$
