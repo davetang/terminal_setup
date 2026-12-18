@@ -354,28 +354,61 @@ _tsv_row() {
     "$ROOTDIR/binaries.tsv"
 }
 
-# --- conda helpers (for tools with no clean static binary) -------------------
-# _conda_setup: ensure a conda is available, bootstrapping Miniforge if needed.
-# Sets the global CONDA to the conda executable to use.
+# --- conda-forge helpers (for tools with no clean static binary) -------------
+# _conda_setup: find the conda base env, bootstrapping Miniforge if there is no
+# conda. Sets the global CONDA_BASE to its path.
 _conda_setup() {
-  if have conda;  then CONDA="$(command -v conda)"; return; fi
-  if [[ -x "$HOME/miniforge3/bin/conda" ]]; then CONDA="$HOME/miniforge3/bin/conda"; return; fi
-  warn "no conda found — bootstrapping Miniforge under ~/miniforge3"
-  "$ROOTDIR/scripts/miniforge.sh"
-  CONDA="$HOME/miniforge3/bin/conda"
-  [[ -x "$CONDA" ]] || die "Miniforge bootstrap failed"
+  local conda
+  if have conda; then conda="$(command -v conda)"
+  else
+    conda="$HOME/miniforge3/bin/conda"
+    if [[ ! -x "$conda" ]]; then
+      warn "no conda found — bootstrapping Miniforge under ~/miniforge3"
+      "$ROOTDIR/scripts/miniforge.sh"
+      [[ -x "$conda" ]] || die "Miniforge bootstrap failed"
+    fi
+  fi
+  CONDA_BASE="$("$conda" info --base)" && [[ -d "$CONDA_BASE" ]] \
+    || die "could not find the base env of $conda ('conda info --base' failed)"
 }
 
-# conda_install <pkg> [<bin>]: install <pkg> from conda-forge into the base env.
+# _add_mamba: put mamba in a base env that has none: Miniforge before August
+# 2023, or Miniconda. Their conda can't be asked to do it, because its classic
+# solver is the problem: it can run for minutes and then fail. So a
+# throwaway micromamba (mamba as one static binary) does this one install.
+# Not the Miniforge installer's -u: that unpacks the new base over the old one
+# and leaves two of everything (python, conda, openssl) on record.
+_add_mamba() {
+  local plat mm="$TMP/micromamba"
+  case "$(arch)" in
+    x86_64) plat=linux-64 ;;
+    *)      plat="linux-$(arch)" ;;
+  esac
+  warn "no mamba in $CONDA_BASE — adding it once (this also updates a few base libraries)"
+  fetch "https://github.com/mamba-org/micromamba-releases/releases/latest/download/micromamba-$plat" "$mm"
+  chmod +x "$mm"
+  MAMBA_ROOT_PREFIX="$CONDA_BASE" "$mm" install -y -p "$CONDA_BASE" -c conda-forge mamba
+  [[ -x "$CONDA_BASE/bin/mamba" ]] || die "could not add mamba to $CONDA_BASE"
+  ok "mamba added to $CONDA_BASE"
+}
+
+# mamba_install <spec>...: install from conda-forge into the base env.
+mamba_install() {
+  _conda_setup
+  [[ -x "$CONDA_BASE/bin/mamba" ]] || _add_mamba
+  # Name the environment explicitly, and by path: an activated project must not
+  # receive these tools or have its dependencies changed by this setup, and
+  # what mamba calls "base" moves with $MAMBA_ROOT_PREFIX.
+  log "mamba install -p $CONDA_BASE -c conda-forge $*  (the base env)"
+  "$CONDA_BASE/bin/mamba" install -y -p "$CONDA_BASE" -c conda-forge "$@"
+}
+
+# conda_install <pkg> [<bin>]: install <pkg>, at its pin, from conda-forge.
 conda_install() {
   local pkg="$1" bin="${2:-$1}"
   need "$bin" || return 0
-  _conda_setup
   local ver spec="$pkg"; ver="$(lock_get "$pkg" conda)"
   [[ -n "$ver" ]] && spec="$pkg=$ver"
-  # Name the environment explicitly: an activated project must not receive
-  # these tools or have its dependencies changed by this setup.
-  log "conda install -n base -c conda-forge $spec  (into base env)"
-  "$CONDA" install -y -n base -c conda-forge "$spec"
-  ok "$pkg installed via conda ($("$CONDA" run -n base which "$bin" 2>/dev/null || echo "$HOME/miniforge3/bin/$bin"))"
+  mamba_install "$spec"
+  ok "$pkg installed with mamba ($CONDA_BASE/bin/$bin)"
 }

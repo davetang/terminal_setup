@@ -58,10 +58,10 @@ fi
 
 # --- libraries to link against ----------------------------------------------
 _conda_setup
-cprefix="$("$CONDA" info --base)"
+cprefix="$CONDA_BASE"
 if [[ ! -e "$cprefix/lib/libtinfo.so" || ! -e "$cprefix/lib/libcrypt.so" ]]; then
-  log "conda install -c conda-forge ncurses libxcrypt  (for screen to link against; into base env)"
-  "$CONDA" install -y -p "$cprefix" -c conda-forge ncurses libxcrypt
+  log "screen needs ncurses and libxcrypt to link against"
+  mamba_install ncurses libxcrypt
 fi
 for lib in libtinfo.so libcrypt.so; do
   [[ -e "$cprefix/lib/$lib" ]] || die "screen: $cprefix/lib/$lib is still missing after installing ncurses and libxcrypt"
@@ -111,6 +111,6 @@ record_install screen gnu "$ver"
 # shell/init.sh puts ~/miniforge3/bin ahead of ~/bin, so a conda-forge screen
 # (4.8.0) left in there would still be the one your shell runs.
 if [[ -x "$cprefix/bin/screen" ]]; then
-  warn "$cprefix/bin/screen ($(screen_version "$cprefix/bin/screen")) comes before $BIN on PATH once shell/init.sh runs — '$CONDA remove -y -p $cprefix screen' to use this build"
+  warn "$cprefix/bin/screen ($(screen_version "$cprefix/bin/screen")) comes before $BIN on PATH once shell/init.sh runs — 'mamba remove -y -p $cprefix screen' to use this build"
 fi
 log "screen done — add 'truecolor on' to ~/.screenrc for 24-bit colour (new sessions only)"

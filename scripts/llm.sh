@@ -23,12 +23,6 @@ py_ok() {
   python3 -c 'import sys; raise SystemExit(0 if sys.version_info >= (3, 10) else 1)' 2>/dev/null
 }
 
-conda_llm() {
-  _conda_setup
-  log "conda install -n base -c conda-forge $condaspec"
-  "$CONDA" install -y -n base -c conda-forge "$condaspec"
-}
-
 # _llm_bin: print the llm executable, including the spots a fresh install lands
 # in that aren't on PATH yet in this shell.
 _llm_bin() {
@@ -43,7 +37,7 @@ _llm_bin() {
 if need llm; then
   if ! py_ok; then
     warn "python3 $(python3 -V 2>&1 | awk '{print $2}') is too old for llm (needs >= 3.10) — installing from conda-forge"
-    conda_llm
+    mamba_install "$condaspec"
   elif use_pipx; then
     pipx_args=(install)
     [[ "$FORCE" == 1 ]] && pipx_args+=(--force)
@@ -60,7 +54,7 @@ if need llm; then
     "$pip" install --user "$pipspec"
   else
     warn "no pipx, uv or pip — installing llm via conda-forge"
-    conda_llm
+    mamba_install "$condaspec"
   fi
   ok "llm installed ($(_llm_bin || echo 'restart shell / check ~/.local/bin on PATH'))"
 fi

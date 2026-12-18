@@ -62,7 +62,7 @@ PY
 
   warn "no zstd found — installing zstd from conda-forge to unpack the release"
   conda_install zstd
-  for z in "$HOME/miniforge3/bin/zstd" "${CONDA:+$(dirname "$CONDA")/zstd}"; do
+  for z in "$HOME/miniforge3/bin/zstd" "${CONDA_BASE:+$CONDA_BASE/bin/zstd}"; do
     [[ -n "$z" && -x "$z" ]] && { ZDEC=("$z" -dc); return 0; }
   done
   have zstd && { ZDEC=(zstd -dc); return 0; }

@@ -4,7 +4,8 @@
 set -euo pipefail
 source "$(cd "$(dirname "$0")/.." && pwd)/lib.sh"
 
-# The installer helpers require conda; standalone mamba does not satisfy them.
+# The installer helpers find the base env through conda, so a standalone mamba
+# does not satisfy them. A conda without mamba does: lib.sh adds mamba to it.
 if have conda; then
   ok "conda already available: $(command -v conda)"; exit 0
 fi

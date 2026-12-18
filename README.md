@@ -178,7 +178,8 @@ releases, so they are fetched at a pinned commit — see [sendcb](#sendcb),
 `tmux`, `zsh`, `datamash`, `parallel`, `pv`, `goaccess`, `xclip`, `ncdu`,
 `tree`, `pigz` and `coreutils` have no static binary this setup can fetch (see
 [Tools not on GitHub](#tools-not-on-github) for `ncdu`), so they come from
-conda-forge — if no `conda` is found, `make install`
+conda-forge, installed with `mamba` — see
+[mamba, not conda](#mamba-not-conda). If no `conda` is found, `make install`
 bootstraps Miniforge under `~/miniforge3` automatically. `visidata` and `llm`
 are pure Python: `pipx` → `uv tool install` → `pip --user` → conda fallback.
 uv comes before pip because PEP 668 makes `pip install --user` refuse on
@@ -197,6 +198,19 @@ conda-forge's **gnu-coreutils**, which is the same source built with
 which `shell/init.sh` puts ahead of `/usr/bin`, so every `ls`, `cp`, `mv` and
 `rm` in every shell — including the ones inside other people's scripts — would
 quietly become conda's build. `gls`, `gsort` and `gdate` cannot do that.
+
+### mamba, not conda
+
+The conda-forge tools go into the conda base env, and `mamba` puts them there.
+The solver in conda before 23.10 can spend minutes on a single package and still
+fail, even one as simple as `parallel`, which needs nothing but `perl`.
+
+Miniforge has shipped `mamba` since August 2023. An older one, or a Miniconda,
+has none, so the first conda-forge install adds it to the base env. A temporary
+`micromamba` does that one install, because the old solver is the thing being
+avoided. It also updates a few base libraries (openssl, and python within its
+minor version); conda itself and your other envs stay as they are. `make deps`
+tells you beforehand if this is going to happen.
 
 ## ollama, client only
 
@@ -511,7 +525,7 @@ comes with the `-dev` package. Without it, configure stops at
 `unable to find tgetent() function`. So the script links against `ncurses` and
 `libxcrypt` in the Miniforge base env, installing them there if they are
 missing, and bakes in an rpath to its `lib/` so the binary finds them at run
-time. It locates that env through `conda` itself, not `$CONDA_PREFIX`, which is
+time. It locates that env through `conda info --base`, not `$CONDA_PREFIX`, which is
 empty whenever the base env isn't active in the shell running the build.
 
 Two consequences:
@@ -519,7 +533,7 @@ Two consequences:
 - **Keep Miniforge.** This `screen` loads its libraries from `~/miniforge3/lib`.
 - **A conda-forge `screen` would shadow it.** `shell/init.sh` puts
   `~/miniforge3/bin` ahead of `~/bin`, so a `screen` 4.8.0 installed there wins.
-  The build warns if it finds one; `conda remove screen` clears it.
+  The build warns if it finds one; `mamba remove -n base screen` clears it.
 
 ## Language toolchains (go, openjdk)
 
@@ -1011,7 +1025,7 @@ Deliberately **not** installed:
   iTerm2) — these are graphical apps, not CLI tools, and iTerm2 is macOS-only.
 - **Category alternatives** — fish/nushell (vs zsh), zellij (vs tmux),
   bottom/`btm` (vs btop), ranger/nnn/lf (vs yazi), w3m/lynx/browsh (text
-  browsers), mutt/aerc/himalaya (email), pixi/mamba (vs the Miniforge base).
+  browsers), mutt/aerc/himalaya (email), pixi (vs mamba and the Miniforge base).
 - **Other language runtimes** — `node` and the Neovim language servers live in
   [`nvim_setup`](https://github.com/davetang/nvim_setup), which is where they
   are actually used; `nvm`, `lua` and `luarocks` are still in
@@ -1020,4 +1034,4 @@ Deliberately **not** installed:
   plumbing, and even they are opt-in. So is R, through [rig](#r-through-rig).
 
 To add any of them, drop a row in `binaries.tsv` (if it ships a Linux binary) or
-`conda install -c conda-forge <pkg>`.
+`mamba install -n base -c conda-forge <pkg>`.
