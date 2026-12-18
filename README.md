@@ -31,6 +31,7 @@ make bat              # or: ./run.sh bat
 FORCE=1 make bat      # overwrite an existing copy
 make check            # report what is / isn't installed
 make outdated         # report what isn't at its pin, and the command to fix it
+make update           # git pull, then bring the tools installed here up to their pins
 ```
 
 Six things sit outside `make install`, because they are large, because they
@@ -65,7 +66,8 @@ Every target works with either `make <target>` or `./run.sh <target>`:
 | `ohmyzsh` | oh-my-zsh into `~/.oh-my-zsh`, wired into `~/.zshrc` — **not** in `install` |
 | `tldr-pages` | copy [`tldr/`](tldr/) into tealdeer's custom pages dir — **not** in `install` |
 | `<tool>` | install a single tool (e.g. `make fzf`); prefix `FORCE=1` to reinstall |
-| `freeze` | pin every tool's current version → `versions.lock` |
+| `update` | `git pull`, reinstall what isn't at its pin, install tools new to the repo, refresh the tldr pages if you use them |
+| `freeze` | pin every tool's current version → `versions.lock`; `TOOLS="fzf bat"` moves only those |
 | `setup` | wire `~/bin` + tool init into your shell rc |
 | `check` | report what's installed and where |
 | `outdated` | report tools not at their `versions.lock` pin and how to fix each; `UPSTREAM=1` also shows pins behind upstream |
@@ -748,6 +750,7 @@ scripts/tldr_pages.sh          copy tldr/ into tealdeer's custom pages dir
 scripts/setup_shell.sh         wire the shell rc
 scripts/status.sh              back the check target
 scripts/outdated.sh            back the outdated target
+scripts/update.sh              back the update target: pull, reinstall, refresh
 scripts/uninstall.sh           remove installed ~/bin binaries
 shell/init.sh                  PATH + tool init, sourced by your shell rc
 README.md · cheatsheet.md      this guide + per-tool usage examples
@@ -827,8 +830,12 @@ openjdk     adoptium       21
 - **Refresh the pins** to current upstream at any time:
 
   ```sh
-  make freeze     # or: ./run.sh freeze  — rewrites versions.lock
+  make freeze                     # or: ./run.sh freeze  — rewrites versions.lock
+  make freeze TOOLS="fzf bat"     # or: ./run.sh freeze fzf bat  — only these
   ```
+
+  With `TOOLS`, every other line stays as it is, so one tool can move while a
+  major version of another waits.
 
   If any lookup fails, `freeze` exits with an error and leaves `versions.lock`
   unchanged. Retry after the connection or upstream service recovers.
@@ -842,8 +849,8 @@ openjdk     adoptium       21
 
   One row per tool, then the commands: `FORCE=1 make eza zsh` for the tools
   that aren't at their pin, and for pins behind upstream (`UPSTREAM=1` only)
-  `make freeze` followed by `FORCE=1 make yq lazygit`, naming only the tools
-  not already at the newest. It changes nothing itself.
+  `make freeze TOOLS="yq lazygit"` followed by `make update`, naming only the
+  tools installed here and not already at the newest. It changes nothing itself.
 
   Every installer that writes to `~/bin` records what it installed in
   `~/bin/.installed.lock`, in `versions.lock`'s columns, and that record is the
@@ -855,6 +862,22 @@ openjdk     adoptium       21
   compared byte for byte with the pinned commit's file. A tool on `PATH` that
   this repo didn't install (a distro's `jq`) is listed as `elsewhere` and is
   neither run nor compared, the same way `make install` leaves it alone.
+- **Move the pins on one machine, follow them on the others.** `make install`
+  skips a tool that is already there, so it never upgrades one. Every month or so:
+
+  ```sh
+  export GITHUB_TOKEN=$(gh auth token)   # the two lookups together pass 60/hour
+  UPSTREAM=1 make outdated               # what has a newer release?
+  make freeze TOOLS="fzf bat"            # or plain 'make freeze' for all of it
+  make update                            # install them here and try them out
+  git commit -am "Update fzf and bat" && git push
+  ```
+
+  Then run `make update` on each of the others. It pulls, reinstalls what isn't
+  at its pin, installs tools the pull added, and refreshes the tldr pages if
+  `make tldr-pages` put them there before. A tool that fails doesn't stop the
+  rest. Tools you never installed, and any newer than their pin, are listed and
+  left alone.
 - **Unpin** one tool by deleting its line (it falls back to latest); delete the
   whole file to unpin everything.
 - **Commit `versions.lock`** to reproduce the exact same tool set on another

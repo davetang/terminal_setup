@@ -755,6 +755,8 @@ files. To upgrade rig, move its pin in `versions.lock`, then `FORCE=1 make rig`;
 make check        # what's installed and where (extras listed separately)
 make outdated     # what isn't at its versions.lock pin, and the command to fix it
 UPSTREAM=1 make outdated   # ...and which pins are behind the newest release
+make freeze TOOLS="fzf bat"   # move just these pins to the newest release (no TOOLS: all)
+make update       # git pull, then bring the tools installed here up to their pins
 FORCE=1 make eza  # reinstall a single tool at its pin
 make sdks         # go + openjdk, the opt-in toolchains
 make rig          # rig, then 'rig add release' for R

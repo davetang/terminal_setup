@@ -7,23 +7,28 @@
 #                        in ~/.config/tealdeer/config.toml overrides
 #   cp tldr/*.page.md tldr/*.patch.md <that dir>
 #
+# With --refresh ('make update'), does nothing unless pages from here are there
+# already and at least one has changed.
+#
 # Overwrites only files of the same name, so pages you wrote yourself stay. Not
 # part of 'make install': it writes into tealdeer's data dir, not ~/bin.
 set -euo pipefail
 source "$(cd "$(dirname "$0")/.." && pwd)/lib.sh"
 
+refresh=; [[ "${1:-}" == --refresh ]] && refresh=1
+
 # ~/bin first: right after 'make tldr' it may not be on PATH yet.
 if [[ -x "$BIN/tldr" ]]; then TLDR="$BIN/tldr"
 elif have tldr; then TLDR="$(command -v tldr)"
+elif [[ -n "$refresh" ]]; then exit 0
 else die "tldr not found — 'make tldr' installs tealdeer"; fi
 
 # need() treats any tldr on PATH as installed, and the npm and pip clients are
 # also called tldr. Neither has --show-paths or reads custom pages.
-[[ "$("$TLDR" --version 2>/dev/null)" == tealdeer* ]] \
-  || die "$TLDR is not tealdeer — 'FORCE=1 make tldr' installs tealdeer into $BIN"
-
-log "updating the tldr-pages cache  ($TLDR --update)"
-"$TLDR" --update || warn "cache update failed — patches can only attach to pages already cached"
+if [[ "$("$TLDR" --version 2>/dev/null)" != tealdeer* ]]; then
+  [[ -n "$refresh" ]] && exit 0
+  die "$TLDR is not tealdeer — 'FORCE=1 make tldr' installs tealdeer into $BIN"
+fi
 
 # "Custom pages dir: <path> (OS convention)" or "... <path> (config file)". The
 # path itself may contain parentheses, so strip only the final annotation.
@@ -31,10 +36,22 @@ dir="$("$TLDR" --show-paths | sed -nE 's/^Custom pages dir:[[:space:]]+//p' | se
 [[ -n "$dir" ]] || die "no 'Custom pages dir:' line in '$TLDR --show-paths' — tealdeer's output may have changed"
 dir="${dir%/}"
 
-mkdir -p "$dir"
 shopt -s nullglob
 pages=("$ROOTDIR"/tldr/*.page.md "$ROOTDIR"/tldr/*.patch.md)
 (( ${#pages[@]} )) || die "no *.page.md or *.patch.md files in $ROOTDIR/tldr"
+if [[ -n "$refresh" ]]; then
+  here=0 changed=0
+  for f in "${pages[@]}"; do
+    if [[ ! -e "$dir/${f##*/}" ]]; then changed=1; continue; fi
+    here=1; cmp -s "$f" "$dir/${f##*/}" || changed=1
+  done
+  (( here )) || exit 0
+  (( changed )) || { ok "tldr pages are up to date"; exit 0; }
+fi
+
+log "updating the tldr-pages cache  ($TLDR --update)"
+"$TLDR" --update || warn "cache update failed — patches can only attach to pages already cached"
+mkdir -p "$dir"
 cp -- "${pages[@]}" "$dir/"
 ok "copied ${#pages[@]} pages to $dir"
 

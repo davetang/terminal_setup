@@ -7,6 +7,8 @@
 #                              the lookups 'make freeze' makes, to show which
 #                              pins have fallen behind. That is ~40 GitHub API
 #                              calls: export GITHUB_TOKEN if you hit 60/hour.
+#   outdated.sh --targets      for update.sh: no report, just a line per tool
+#                              that needs attention, "outdated<TAB>fzf"
 #
 # Where the installed version comes from:
 #   ~/bin tools  ~/bin/.installed.lock, which each installer updates
@@ -26,6 +28,8 @@ source "$(cd "$(dirname "$0")/.." && pwd)/lib.sh"
 set +e   # this script only reports; keep going past anything unreadable
 
 : "${UPSTREAM:=0}"
+targets=
+if [[ "${1:-}" == --targets ]]; then targets=1; exec 3>&1 >/dev/null; fi
 
 # --- the tools ---------------------------------------------------------------
 # name|channel|command|make target|forge repo|hint, for an opt-in extra
@@ -249,6 +253,13 @@ for row in "${tools[@]}"; do
 done
 
 # --- what to do about it -----------------------------------------------------
+if [[ -n "$targets" ]]; then
+  (( ${#outdated[@]} )) && printf 'outdated\t%s\n' "${outdated[@]}" >&3
+  (( ${#missing[@]} ))  && printf 'missing\t%s\n'  "${missing[@]}" >&3
+  (( ${#newer[@]} ))    && printf 'newer\t%s\n'    "${newer[@]}" >&3
+  (( ${#unknown[@]} ))  && printf 'unknown\t%s\n'  "${unknown[@]}" >&3
+  exit 0
+fi
 echo
 (( probed )) && printf '%s\n' \
   "~ the tool's own --version: it was installed before $RECORDFILE" \
@@ -260,6 +271,6 @@ ok "$n_ok of $n_ours installed tools at their pin"
 (( n_unpinned ))      && log "$n_unpinned not pinned in versions.lock: UPSTREAM=1 make outdated compares them with the newest release"
 (( ${#missing[@]} ))  && log "${#missing[@]} not installed: make ${missing[*]}"
 (( ${#elsewhere[@]} )) && log "${#elsewhere[@]} on PATH but not installed by this repo, so not compared: FORCE=1 make ${elsewhere[*]} puts this repo's copy in front"
-(( ${#behind[@]} ))   && log "${#behind[@]} pinned behind upstream: make freeze, then FORCE=1 make ${behind[*]}"
+(( ${#behind[@]} ))   && log "${#behind[@]} pinned behind upstream: make freeze TOOLS=\"${behind[*]}\", then make update"
 [[ -n "$gh_down" ]]   && warn "GitHub stopped answering, so the newest release of the rest of its tools is unknown (?) — export GITHUB_TOKEN, or wait for the hourly limit"
 exit 0

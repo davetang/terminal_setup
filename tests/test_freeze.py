@@ -57,10 +57,10 @@ class FreezeTests(unittest.TestCase):
             "LOCKFILE": str(self.lock),
         }
 
-    def freeze(self, fail="", mode="error"):
+    def freeze(self, fail="", mode="error", args=(), **env):
         return subprocess.run(
-            [shutil.which("bash"), str(ROOT / "scripts/freeze.sh")],
-            env=dict(self.env, TEST_FAIL_MATCH=fail, TEST_FAIL_MODE=mode),
+            [shutil.which("bash"), str(ROOT / "scripts/freeze.sh"), *args],
+            env=dict(self.env, TEST_FAIL_MATCH=fail, TEST_FAIL_MODE=mode, **env),
             capture_output=True, text=True, timeout=30,
         )
 
@@ -114,6 +114,42 @@ class FreezeTests(unittest.TestCase):
                 self.assertIn([name, channel, version], old_rows)
             else:
                 self.assertEqual(version, expected[channel], name)
+
+    def check_only(self, result, changes):
+        """Every line but the changed ones must be byte for byte the same."""
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        expected = [line if line.startswith("#") or line.split("\t")[0] not in changes
+                    else "\t".join(line.split("\t")[:2] + [changes[line.split("\t")[0]]])
+                    for line in self.original.splitlines()]
+        self.assertEqual(self.lock.read_text().splitlines(), expected)
+
+    def test_chosen_tools_move_alone(self):
+        # bat's lookup is broken, which only matters if it is looked up.
+        bat = "/repos/sharkdp/bat/"
+        changes = {"fzf": "v9.9.9", "gnu-coreutils": "9.9.9", "sendcb": "b" * 40}
+        for how in ({"TOOLS": " fzf  coreutils\nsendcb "},
+                    {"args": ("fzf", "gnu-coreutils", "sendcb")}):
+            with self.subTest(how=how):
+                self.lock.write_text(self.original)
+                self.check_only(self.freeze(bat, **how), changes)
+
+    def test_chosen_tool_that_fails_changes_nothing(self):
+        self.lock.write_text(self.original)
+        self.assert_failure(self.freeze("/repos/sharkdp/bat/", TOOLS="fzf bat"), self.original)
+
+    def test_unknown_tool_changes_nothing(self):
+        self.lock.write_text(self.original)
+        result = self.freeze("all", TOOLS="fzf fzzf")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("no tool called fzzf", result.stderr)
+        self.assertNotIn("could not resolve", result.stderr)
+        self.assertEqual(self.lock.read_text(), self.original)
+
+    def test_chosen_unpinned_tool_gets_a_line(self):
+        self.lock.write_text("# mine\nbat\tgh\tv1\n")
+        result = self.freeze(TOOLS="fzf")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(self.lock.read_text(), "# mine\nbat\tgh\tv1\nfzf\tgh\tv9.9.9\n")
 
     def test_success_can_create_complete_lock(self):
         result = self.freeze()

@@ -26,7 +26,7 @@ PIPTOOLS := visidata llm
 # they are NOT part of 'make install' — ask for them by name.
 SDKTOOLS := go openjdk
 
-.PHONY: help deps check outdated install setup uninstall miniforge freeze \
+.PHONY: help deps check outdated update install setup uninstall miniforge freeze \
         binaries conda-tools pip-tools sdks rig ollama sendcb notify showimg termcheck screen ohmyzsh tldr-pages \
         $(BINTOOLS) $(CONDATOOLS) $(PIPTOOLS) $(SDKTOOLS)
 
@@ -49,7 +49,10 @@ check: ## Report install status of every tool
 outdated: ## Report tools not at their versions.lock pin (UPSTREAM=1: and pins behind upstream)
 	@$(ROOT)scripts/outdated.sh
 
-freeze: ## Pin every tool to its current version -> versions.lock
+update: ## Pull this repo, then bring the tools installed here up to their pins
+	@$(ROOT)scripts/update.sh
+
+freeze: ## Pin every tool (TOOLS="fzf bat": only these) to its newest version -> versions.lock
 	@$(ROOT)scripts/freeze.sh
 
 install: deps binaries conda-tools pip-tools sendcb notify showimg termcheck screen ## Install the whole curated set

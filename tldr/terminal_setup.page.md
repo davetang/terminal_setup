@@ -112,3 +112,12 @@
 
 `make check`
 `make outdated`
+
+- Pull the repo, then bring this machine up to its pinned versions:
+
+`make update`
+
+- Look for newer releases, then move some pins to them (no TOOLS: all):
+
+`UPSTREAM=1 make outdated`
+`make freeze TOOLS="{{fzf bat}}"`
