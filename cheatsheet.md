@@ -761,5 +761,6 @@ make rig          # rig, then 'rig add release' for R
 make ollama       # the ollama CLI, client only
 make ohmyzsh      # oh-my-zsh into ~/.oh-my-zsh, wired into ~/.zshrc
 make tldr-pages   # this repo's examples into tldr: tldr ncdu, tldr csvtk
+tldr terminal_setup   # ...then this lists every tool here, by what it is for
 make uninstall    # remove the ~/bin binaries this repo installed
 ```

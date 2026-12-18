@@ -47,7 +47,8 @@ make tldr-pages       # this repo's tldr pages into tealdeer's custom pages dir
 
 Usage examples for every tool live in [`cheatsheet.md`](cheatsheet.md), and in
 [`tldr/`](tldr/) as tealdeer custom pages for `tldr <tool>`, which
-`make tldr-pages` installs (see [`tldr/README.md`](tldr/README.md)).
+`make tldr-pages` installs (see [`tldr/README.md`](tldr/README.md)). With those
+in place, `tldr terminal_setup` lists every tool here by what it is for.
 
 ## Commands
 

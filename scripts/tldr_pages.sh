@@ -51,4 +51,4 @@ for f in "$ROOTDIR"/tldr/*.patch.md; do
   fi
 done
 (( bad )) || ok "every patch has an upstream page to attach to"
-log "tldr pages done — try: tldr ncdu (patched), tldr csvtk (this repo's own page)"
+log "tldr pages done — try: tldr terminal_setup (every tool here), tldr ncdu (patched), tldr csvtk (this repo's own page)"

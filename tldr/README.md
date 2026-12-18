@@ -7,6 +7,10 @@ it: `tldr <tool>`.
 
 One file per tool in this repo's set — 69 of them, matching `make check`.
 
+One more, `terminal_setup.page.md`, is the index: every tool here, grouped by
+what it is for, with a line on each. `tldr terminal_setup` shows it. It is
+written by hand, and `tests/test_tldr_page.py` fails if a tool is missing.
+
 ## Does the name need `.patch`? Yes, and it changes the behaviour
 
 Not decoration. tealdeer's lookup (`src/cache.rs`, `Cache::find_page`) treats the
@@ -88,8 +92,9 @@ drops stays in the custom pages dir until you delete it.
 Then check one:
 
 ```sh
-tldr ncdu      # upstream page, with this repo's examples appended
-tldr csvtk     # a page that exists only here
+tldr terminal_setup   # every tool in this repo, by what it is for
+tldr ncdu             # upstream page, with this repo's examples appended
+tldr csvtk            # a page that exists only here
 ```
 
 ## Editing
