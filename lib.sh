@@ -374,7 +374,7 @@ _conda_setup() {
 
 # _add_mamba: put mamba in a base env that has none: Miniforge before August
 # 2023, or Miniconda. Their conda can't be asked to do it, because its classic
-# solver is the problem: it can run for minutes and then fail. So a
+# solver is the problem: it can take minutes over one package. So a
 # throwaway micromamba (mamba as one static binary) does this one install.
 # Not the Miniforge installer's -u: that unpacks the new base over the old one
 # and leaves two of everything (python, conda, openssl) on record.

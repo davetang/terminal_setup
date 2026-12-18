@@ -203,8 +203,8 @@ quietly become conda's build. `gls`, `gsort` and `gdate` cannot do that.
 ### mamba, not conda
 
 The conda-forge tools go into the conda base env, and `mamba` puts them there.
-The solver in conda before 23.10 can spend minutes on a single package and still
-fail, even one as simple as `parallel`, which needs nothing but `perl`.
+The solver in conda before 23.10 can spend minutes on a single package, even one
+as simple as `parallel`, which needs nothing but `perl`.
 
 Miniforge has shipped `mamba` since August 2023. An older one, or a Miniconda,
 has none, so the first conda-forge install adds it to the base env. A temporary
