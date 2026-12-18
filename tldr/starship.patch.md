@@ -1,4 +1,4 @@
-- terminal-setup extras (davetang/terminal-setup):
+- terminal_setup extras (davetang/terminal_setup):
 
 - shell/init.sh runs `starship init` automatically, but skips it when ZSH_THEME is set; override either way:
 

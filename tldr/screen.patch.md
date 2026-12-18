@@ -1,4 +1,4 @@
-- terminal-setup extras (davetang/terminal-setup):
+- terminal_setup extras (davetang/terminal_setup):
 
 - Attach to a session, detaching it elsewhere first, or create it if it does not exist:
 

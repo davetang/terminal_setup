@@ -1,4 +1,4 @@
-- terminal-setup extras (davetang/terminal-setup):
+- terminal_setup extras (davetang/terminal_setup):
 
 - Keys: space stages · c commit · P push · p pull · b branches · 1-5 switch panels · ? help · q quit:
 

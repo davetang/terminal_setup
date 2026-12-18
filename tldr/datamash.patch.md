@@ -1,4 +1,4 @@
-- terminal-setup extras (davetang/terminal-setup):
+- terminal_setup extras (davetang/terminal_setup):
 
 - Mean and sum of columns in a comma-separated file:
 

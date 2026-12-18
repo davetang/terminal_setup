@@ -1,4 +1,4 @@
-- terminal-setup extras (davetang/terminal-setup):
+- terminal_setup extras (davetang/terminal_setup):
 
 - Write a commit message from what is staged:
 

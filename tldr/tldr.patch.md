@@ -1,4 +1,4 @@
-- terminal-setup extras (davetang/terminal-setup):
+- terminal_setup extras (davetang/terminal_setup):
 
 - Where custom pages and patches live on this machine:
 
@@ -14,7 +14,7 @@
 
 - Install this repo's pages and patches:
 
-`cp {{path/to/terminal-setup}}/tldr/*.page.md {{path/to/terminal-setup}}/tldr/*.patch.md {{~/.local/share/tealdeer/pages/}}`
+`cp {{path/to/terminal_setup}}/tldr/*.page.md {{path/to/terminal_setup}}/tldr/*.patch.md {{~/.local/share/tealdeer/pages/}}`
 
 - Refresh the upstream cache; a patch needs a cached page to attach to:
 

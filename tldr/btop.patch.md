@@ -1,4 +1,4 @@
-- terminal-setup extras (davetang/terminal-setup):
+- terminal_setup extras (davetang/terminal_setup):
 
 - Force UTF-8 when a remote terminal's detection fails (garbled boxes over ssh):
 

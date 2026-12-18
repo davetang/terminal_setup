@@ -1,4 +1,4 @@
-- terminal-setup extras (davetang/terminal-setup):
+- terminal_setup extras (davetang/terminal_setup):
 
 - Quit to the directory you browsed to (what the `y` wrapper in yazi's docs does):
 

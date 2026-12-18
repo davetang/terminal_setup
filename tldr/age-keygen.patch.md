@@ -1,4 +1,4 @@
-- terminal-setup extras (davetang/terminal-setup):
+- terminal_setup extras (davetang/terminal_setup):
 
 - Generate a key pair protected by a passphrase (the public key goes to `stderr`):
 

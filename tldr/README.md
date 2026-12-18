@@ -28,7 +28,7 @@ prints *page not found* — the patch is never shown. So the suffix has to follo
 what upstream publishes:
 
 - **56 tools have an upstream page** → `<command>.patch.md`, holding only the
-  extra examples this setup adds (the marker line `- terminal-setup extras`
+  extra examples this setup adds (the marker line `- terminal_setup extras`
   shows where upstream ends).
 - **13 have none to attach to** → `<command>.page.md`, a complete page: `csvtk`,
   `seqkit`, `viddy`, `ttyper`, `sendcb`, `notify`, `showimg`, `termcheck`, `air`,

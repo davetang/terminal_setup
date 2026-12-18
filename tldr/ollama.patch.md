@@ -1,4 +1,4 @@
-- terminal-setup extras (davetang/terminal-setup):
+- terminal_setup extras (davetang/terminal_setup):
 
 - `make ollama` (opt-in) installs the client only: there is no `ollama serve` here, so point it at a server (also settable in shell/init.sh):
 

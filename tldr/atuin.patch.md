@@ -1,4 +1,4 @@
-- terminal-setup extras (davetang/terminal-setup):
+- terminal_setup extras (davetang/terminal_setup):
 
 - shell/init.sh binds Ctrl-R to atuin; the history stays local unless you register a sync account:
 

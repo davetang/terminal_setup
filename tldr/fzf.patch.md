@@ -1,4 +1,4 @@
-- terminal-setup extras (davetang/terminal-setup):
+- terminal_setup extras (davetang/terminal_setup):
 
 - shell/init.sh evaluates fzf's shell integration, so Ctrl-T (paths) and Alt-C (cd) are already bound; atuin owns Ctrl-R:
 

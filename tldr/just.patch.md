@@ -1,4 +1,4 @@
-- terminal-setup extras (davetang/terminal-setup):
+- terminal_setup extras (davetang/terminal_setup):
 
 - `tldr just` is a disambiguation page; this setup installs the command runner (`tldr just.1` for the full page):
 

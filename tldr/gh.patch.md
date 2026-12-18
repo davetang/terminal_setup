@@ -1,4 +1,4 @@
-- terminal-setup extras (davetang/terminal-setup):
+- terminal_setup extras (davetang/terminal_setup):
 
 - Reuse gh's login for this repo's installer, raising the GitHub API rate limit:
 

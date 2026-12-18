@@ -1,4 +1,4 @@
-- terminal-setup extras (davetang/terminal-setup):
+- terminal_setup extras (davetang/terminal_setup):
 
 - Make zsh your login shell; this needs the binary listed in /etc/shells, which needs root:
 

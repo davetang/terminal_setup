@@ -1,4 +1,4 @@
-- terminal-setup extras (davetang/terminal-setup):
+- terminal_setup extras (davetang/terminal_setup):
 
 - Long listing with git status, all files and group (the `ll` alias in shell/init.sh):
 
@@ -14,4 +14,4 @@
 
 - Uncomment the ls/ll/tree aliases in shell/init.sh to make this the default:
 
-`vi {{path/to/terminal-setup}}/shell/init.sh`
+`vi {{path/to/terminal_setup}}/shell/init.sh`

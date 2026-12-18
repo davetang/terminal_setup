@@ -1,4 +1,4 @@
-- terminal-setup extras (davetang/terminal-setup):
+- terminal_setup extras (davetang/terminal_setup):
 
 - Raw sockets are needed, so grant the capability once instead of sudo every time (needs root that once):
 

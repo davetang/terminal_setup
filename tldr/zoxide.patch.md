@@ -1,4 +1,4 @@
-- terminal-setup extras (davetang/terminal-setup):
+- terminal_setup extras (davetang/terminal_setup):
 
 - Jump to a frecent directory (`z` and `zi` come from the init in shell/init.sh):
 

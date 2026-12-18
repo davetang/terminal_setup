@@ -1,6 +1,6 @@
 # gls
 
-> GNU coreutils installed g-prefixed by terminal-setup: gls, gcat, gsort, gdate, gwc, gln...
+> GNU coreutils installed g-prefixed by terminal_setup: gls, gcat, gsort, gdate, gwc, gln...
 > A newer coreutils than the host's, which cannot shadow it. Same options as the unprefixed tool.
 > More information: <https://www.gnu.org/software/coreutils/>.
 

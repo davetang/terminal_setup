@@ -1,4 +1,4 @@
-- terminal-setup extras (davetang/terminal-setup):
+- terminal_setup extras (davetang/terminal_setup):
 
 - Copy a command's output to the CLIPBOARD selection that Ctrl-V pastes from:
 

@@ -1,4 +1,4 @@
-- terminal-setup extras (davetang/terminal-setup):
+- terminal_setup extras (davetang/terminal_setup):
 
 - Where this toolchain lives (no GOROOT needed — go resolves its own symlink):
 

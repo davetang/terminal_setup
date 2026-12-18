@@ -1,4 +1,4 @@
-- terminal-setup extras (davetang/terminal-setup):
+- terminal_setup extras (davetang/terminal_setup):
 
 - Create a virtual environment in `.venv`, which uv's own commands use without activating it:
 

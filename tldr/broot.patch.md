@@ -1,4 +1,4 @@
-- terminal-setup extras (davetang/terminal-setup):
+- terminal_setup extras (davetang/terminal_setup):
 
 - Install the `br` shell function once so broot can change your directory (`make setup` does not do this):
 
