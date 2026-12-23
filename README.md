@@ -288,6 +288,11 @@ llm install llm-ollama            # every model on your Ollama server
 llm models                        # what's available now
 ```
 
+Upgrades keep your plugins. uv builds a new environment for each version of llm,
+so `make llm` and `make update` read the plugins out of the old one and ask uv
+for them again. If one of them doesn't work with the new llm, uv says which and
+leaves the old install as it was.
+
 `llm-ollama` reads the same `$OLLAMA_HOST` as the `ollama` client above, so
 pointing that one variable at your server gives you both the `ollama` CLI and
 `llm -m <model>` against it — no API key, nothing leaving your network:
@@ -838,7 +843,11 @@ openjdk     adoptium       21
   major version of another waits.
 
   If any lookup fails, `freeze` exits with an error and leaves `versions.lock`
-  unchanged. Retry after the connection or upstream service recovers.
+  unchanged. Retry after the connection or upstream service recovers. It does the
+  same when a tool's newest release has no file matching its regex in
+  `binaries.tsv`, because upstream renamed its files (as duckdb 2.0 did) or is
+  still uploading them. It then names the tool and prints the `make freeze TOOLS=`
+  command that moves the others.
 
 - **See what's out of date**, and the command that fixes each one:
 

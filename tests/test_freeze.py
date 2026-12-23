@@ -1,6 +1,12 @@
-"""Offline checks that failed release lookups cannot discard version pins."""
+"""Offline checks that a freeze can neither lose a pin nor write a useless one.
 
+A failed lookup must not discard version pins, and a release with no file that
+the tool's installer would pick must not become one.
+"""
+
+import json
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -13,6 +19,8 @@ FAKE_CURL = r'''
 import json, os, sys
 
 url = sys.argv[-1]
+with open(os.environ["HOME"] + "/urls", "a") as log:
+    log.write(url + "\n")
 match = os.environ.get("TEST_FAIL_MATCH", "")
 failed = match and (match == "all" or match in url)
 mode = os.environ.get("TEST_FAIL_MODE", "error")
@@ -21,7 +29,14 @@ if failed and mode != "body":
 if "/commits/HEAD" in url:
     response = {"sha": "b" * 40}
 elif "/releases/latest" in url:
-    response = {"tag_name": "v9.9.9"}
+    repo = "/".join(url.split("/")[-4:-2])
+    with open(os.environ["HOME"] + "/files.json") as files:
+        name = json.load(files)[repo]
+    if repo in os.environ.get("TEST_RENAMED", "").split():
+        name = "renamed-" + name[::-1]
+    response = {"tag_name": "v9.9.9", "assets": [
+        {"browser_download_url": f"https://example.invalid/{repo}/{asset}"}
+        for asset in ("checksums.txt", name)]}
 elif "api.anaconda.org" in url:
     response = {"latest_version": "9.9.9"}
 elif "pypi.org" in url:
@@ -40,6 +55,22 @@ raise SystemExit(22 if failed else 0)
 '''
 
 
+def release_files():
+    """A file name per forge repo that the tool's installer would pick."""
+    files = {"ollama/ollama": "ollama-linux-amd64.tar.zst",
+             "r-lib/rig": "rig-linux-x86_64-9.9.9.tar.gz"}
+    for line in (ROOT / "binaries.tsv").read_text().splitlines():
+        if line and not line.startswith("#"):
+            repo, pattern = line.split("\t")[1:3]
+            name = pattern.replace("[0-9.]+", "9.9.9").rstrip("$")
+            name = re.sub(r"\(([^|)]*)[^)]*\)", r"\1", name)  # (musl|gnu) -> musl
+            name = re.sub(r"\[(.)[^]]*\]", r"\1", name)      # [-_] -> -
+            name = name.replace("\\", "")
+            assert re.search(pattern, "/" + name), (pattern, name)
+            files["/".join(repo.split("/")[-2:])] = name
+    return files
+
+
 class FreezeTests(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory(prefix="freeze-test-")
@@ -50,6 +81,7 @@ class FreezeTests(unittest.TestCase):
         curl = commands / "curl"
         curl.write_text("#!" + sys.executable + "\n" + FAKE_CURL)
         curl.chmod(0o755)
+        (self.root / "files.json").write_text(json.dumps(release_files()))
         self.lock = self.root / "versions.lock"
         self.original = (ROOT / "versions.lock").read_text()
         self.env = {
@@ -136,6 +168,45 @@ class FreezeTests(unittest.TestCase):
     def test_chosen_tool_that_fails_changes_nothing(self):
         self.lock.write_text(self.original)
         self.assert_failure(self.freeze("/repos/sharkdp/bat/", TOOLS="fzf bat"), self.original)
+
+    def test_release_without_a_file_to_install_changes_nothing(self):
+        # What duckdb 2.0 did: the release is there, under new file names.
+        for repo, name, source in (("duckdb/duckdb", "duckdb", "binaries.tsv"),
+                                   ("gitea/tea", "tea", "binaries.tsv"),
+                                   ("ollama/ollama", "ollama", "scripts/ollama.sh"),
+                                   ("r-lib/rig", "rig", "scripts/rig.sh")):
+            with self.subTest(name=name):
+                self.lock.write_text(self.original)
+                result = self.freeze(TEST_RENAMED=repo)
+                self.assert_failure(result, self.original)
+                self.assertRegex(result.stderr, rf"{name}: its newest release, v9\.9\.9, "
+                                                rf"has no file matching /.*/ \(from {source}\)")
+                self.assertNotIn("could not resolve", result.stderr)
+                self.assertNotIn("services are reachable", result.stderr)
+
+    def test_the_others_can_be_moved_without_it(self):
+        self.lock.write_text(self.original)
+        result = self.freeze(TEST_RENAMED="duckdb/duckdb", TOOLS="fzf duckdb bat")
+        self.assert_failure(result, self.original)
+        command = re.search(r'make freeze TOOLS="(.*)"', result.stderr)
+        self.assertEqual(command[1], "bat fzf")
+        self.check_only(self.freeze(TOOLS=command[1], TEST_RENAMED="duckdb/duckdb"),
+                        {"bat": "v9.9.9", "fzf": "v9.9.9"})
+
+    def test_both_kinds_of_failure_are_reported(self):
+        self.lock.write_text(self.original)
+        result = self.freeze("/repos/sharkdp/bat/", TEST_RENAMED="duckdb/duckdb",
+                             TOOLS="fzf duckdb bat")
+        self.assert_failure(result, self.original)
+        self.assertIn("nothing to install for duckdb", result.stderr)
+        self.assertIn("1 lookup(s) failed", result.stderr)
+
+    def test_each_tool_is_looked_up_once(self):
+        # GitHub allows 60 API calls an hour, and a full freeze needs most of them.
+        self.assertEqual(self.freeze().returncode, 0)
+        urls = (self.root / "urls").read_text().splitlines()
+        self.assertEqual(sorted(urls), sorted(set(urls)))
+        self.assertLess(sum("api.github.com" in url for url in urls), 60)
 
     def test_unknown_tool_changes_nothing(self):
         self.lock.write_text(self.original)

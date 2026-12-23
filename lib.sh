@@ -108,6 +108,12 @@ _forge_api() {
     || die "release API failed for $repo ($path) — rate-limited? for GitHub, export GITHUB_TOKEN"
 }
 
+# _asset_urls: print the download URL of each asset in the release JSON on stdin.
+_asset_urls() {
+  grep -oE '"browser_download_url":[[:space:]]*"[^"]+"' \
+    | sed -E 's/.*"(https[^"]+)".*/\1/'
+}
+
 # forge_asset <repo> <regex> [<tag>]: print the browser_download_url of the
 # asset whose URL matches <regex>, from release <tag> (or latest if empty).
 # When several assets match — typically a musl and a glibc build of the same
@@ -118,18 +124,21 @@ forge_asset() {
   local repo="$1" re="$2" tag="${3:-}" path urls
   if [[ -n "$tag" ]]; then path="releases/tags/$tag"
   else path="releases/latest"; fi
-  urls="$(_forge_api "$repo" "$path" \
-    | grep -oE '"browser_download_url":[[:space:]]*"[^"]+"' \
-    | sed -E 's/.*"(https[^"]+)".*/\1/' \
-    | grep -E "$re")" || return 0
+  urls="$(_forge_api "$repo" "$path" | _asset_urls | grep -E "$re")" || return 0
   { grep -E 'musl' <<<"$urls" || true; printf '%s\n' "$urls"; } | head -1
 }
 
-# forge_latest_tag <repo>: print the tag_name of the latest release.
+# forge_latest_tag <repo> [<regex>]: print the tag_name of the latest release.
+# Given the <regex> an installer would hand forge_asset, return 2 if no asset of
+# that release matches it: the release exists, but could not be installed. One
+# API call either way.
 forge_latest_tag() {
-  _forge_api "$1" "releases/latest" \
-    | grep -oE '"tag_name":[[:space:]]*"[^"]+"' | head -1 \
-    | sed -E 's/.*"([^"]+)".*/\1/'
+  local json tag
+  json="$(_forge_api "$1" "releases/latest")" || return 1
+  tag="$(grep -oE '"tag_name":[[:space:]]*"[^"]+"' <<<"$json" | head -1 \
+    | sed -E 's/.*"([^"]+)".*/\1/')" || return 1
+  printf '%s\n' "$tag"
+  [[ -z "${2:-}" ]] || _asset_urls <<<"$json" | grep -E "$2" >/dev/null || return 2
 }
 
 # forge_latest_commit <repo>: print the full SHA of the newest commit on the

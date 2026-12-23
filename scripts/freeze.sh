@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # freeze.sh — resolve the current version of every tool and write versions.lock,
 # pinning the whole set for reproducible installs. Re-run any time to refresh.
-# Failed lookups leave the existing lockfile unchanged and return an error.
+# Failed lookups leave the existing lockfile unchanged and return an error, and
+# so does a release with no file that the tool's installer would pick.
 #
 #   make freeze                      move every pin
 #   make freeze TOOLS="fzf bat"      move only these (./run.sh freeze fzf bat);
@@ -19,15 +20,22 @@ set -euo pipefail
 source "$(cd "$(dirname "$0")/.." && pwd)/lib.sh"
 
 # --- the tools ---------------------------------------------------------------
-# name|channel|forge repo, in the order versions.lock lists them.
+# name|channel|forge repo|asset regex, in the order versions.lock lists them.
+# The regex comes last because it can hold a | of its own.
 rows=()
-while IFS=$'\t' read -r name repo _; do
+while IFS=$'\t' read -r name repo re _; do
   [[ -z "$name" || "$name" == \#* ]] && continue
-  rows+=("$name|gh|$repo")
+  rows+=("$name|gh|$repo|$re")
 done < "$ROOTDIR/binaries.tsv"
 # ollama and rig are not in binaries.tsv (scripts/ollama.sh installs ollama
-# client-only out of a zstd bundle; scripts/rig.sh wraps and configures rig).
-rows+=("ollama|gh|ollama/ollama" "rig|gh|r-lib/rig")
+# client-only out of a zstd bundle; scripts/rig.sh wraps and configures rig), so
+# their regexes come from those scripts.
+for repo in ollama/ollama r-lib/rig; do
+  name="${repo#*/}"
+  re="$(sed -nE "s/^ASSET_RE='([^']+)'.*/\1/p" "$ROOTDIR/scripts/$name.sh")"
+  [[ -n "$re" ]] || die "freeze: found no ASSET_RE='...' line in scripts/$name.sh"
+  rows+=("$name|gh|$repo|$re")
+done
 # These publish no releases at all (each is bash on a branch), so their pins
 # are commits rather than tags, and freezing moves them to the newest.
 for name in sendcb notify showimg termcheck; do rows+=("$name|git|davetang/$name"); done
@@ -73,10 +81,11 @@ openjdk_feature() {
     | python3 -c 'import sys,json; print(json.load(sys.stdin)["most_recent_lts"])' 2>/dev/null
 }
 
-# newest <name> <channel> <repo>: print the version to pin.
+# newest <name> <channel> <repo> <regex>: print the version to pin. For a forge
+# tool, returns 2 if that release has no file matching <regex>.
 newest() {
   case "$2" in
-    gh)       forge_latest_tag "$3" ;;
+    gh)       forge_latest_tag "$3" "$4" ;;
     git)      forge_latest_commit "$3" ;;
     conda)    conda_latest_version "$1" ;;
     pip)      pypi_latest_version "$1" ;;
@@ -90,23 +99,33 @@ newest() {
 short() { if [[ "$1" =~ ^[0-9a-f]{40}$ ]]; then echo "${1:0:7}"; else echo "$1"; fi; }
 
 # Collect lookup failures, but keep errexit for file writes and other errors.
-# Only publish a complete set of pins; an outage must never unpin a tool.
-failures=0 moved=0
+# Only publish a complete set of pins; an outage must never unpin a tool, and a
+# pin that can't be installed would stop 'make install' at that tool.
+failures=0 moved=() nofile=()
 pins="$TMP/pins"; : > "$pins"
 log "looking up the newest version of ${only[*]:-every tool}…"
 for row in "${rows[@]}"; do
-  IFS='|' read -r name ch repo <<<"$row"
+  IFS='|' read -r name ch repo re <<<"$row"
   want "$name" || continue
   was="$(lock_get "$name" "$ch")"
-  v="$(newest "$name" "$ch" "$repo")" || v=
-  if [[ -z "$v" ]]; then
+  rc=0; v="$(newest "$name" "$ch" "$repo" "$re")" || rc=$?
+  if [[ "$ch" == gh && -n "$v" && $rc == 2 ]]; then
+    from=binaries.tsv; [[ -e "$ROOTDIR/scripts/$name.sh" ]] && from="scripts/$name.sh"
+    warn "$name: its newest release, $v, has no file matching /$re/ (from $from)"
+    nofile+=("$name"); continue
+  elif [[ -z "$v" || $rc != 0 ]]; then
     warn "$name: could not resolve its newest version"
     failures=$((failures+1)); continue
   fi
   printf '%s\t%s\t%s\n' "$name" "$ch" "$v" >> "$pins"
   if [[ "$v" == "$was" ]]; then ok "$name $(short "$v") (no change)"
-  else ok "$name ${was:+$(short "$was") }-> $(short "$v")"; moved=$((moved+1)); fi
+  else ok "$name ${was:+$(short "$was") }-> $(short "$v")"; moved+=("$name"); fi
 done
+if (( ${#nofile[@]} )); then
+  warn "nothing to install for ${nofile[*]}: fix the pattern if upstream renamed its files, or try later if they are still being uploaded"
+  (( ${#moved[@]} == 0 )) || warn "to move the others now: make freeze TOOLS=\"${moved[*]}\""
+  (( failures )) || die "freeze: no lockfile changes written"
+fi
 if (( failures )); then
   die "freeze: $failures lookup(s) failed — no lockfile changes written; retry when the services are reachable"
 fi
@@ -143,5 +162,5 @@ fi
 mv "$tmp" "$out"
 
 echo
-ok "wrote $out ($moved moved, $(grep -cvE '^[[:space:]]*(#|$)' "$out") tools pinned)"
-(( moved == 0 )) || log "next: 'make update' installs them here; commit versions.lock once you're happy, for your other machines"
+ok "wrote $out (${#moved[@]} moved, $(grep -cvE '^[[:space:]]*(#|$)' "$out") tools pinned)"
+(( ${#moved[@]} == 0 )) || log "next: 'make update' installs them here; commit versions.lock once you're happy, for your other machines"
