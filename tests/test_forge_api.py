@@ -2,9 +2,8 @@
 
 Exercise the release-API lookup against a fake curl. A GitHub token must reach
 GitHub as an Authorization header and nowhere else, and no token must mean no
-header. Bash before 4.4 dies "unbound variable" on an empty array under set -u,
-which the tokenless case hits; this test catches that when the bash on PATH is
-that old (RHEL 7's 4.2), and checks the arguments everywhere else.
+header. It must never be one of curl's arguments, which ps shows to every user
+on the host, so it travels in the config file that -K names.
 """
 
 import os
@@ -18,11 +17,16 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 ASSET = ("https://github.com/o/r/releases/download/v1.0/"
          "tool-v1.0-x86_64-unknown-linux-musl.tar.gz")
-# Records its arguments, one call per line, NUL-separated; answers with one
-# release asset in the JSON shape GitHub and Gitea share.
+# Records its arguments, one call per line, NUL-separated, and what it reads
+# from -K; answers with one release asset in the JSON shape GitHub and Gitea
+# share.
 FAKE_CURL = r'''#!/bin/sh
 printf '%s\0' "$@" >> "$HOME/curl-args"
 printf '\n' >> "$HOME/curl-args"
+while [ $# -gt 0 ]; do
+  if [ "$1" = -K ]; then cat "$2" >> "$HOME/curl-config"; fi
+  shift
+done
 printf '{"assets": [{"browser_download_url": "%s"}]}\n' "$TEST_ASSET"
 '''
 # Called the way install_binary calls it: forge_asset's '| head -1' can SIGPIPE
@@ -34,18 +38,19 @@ LOOKUP = ('source "$1/lib.sh"; '
 
 class ForgeApiTests(unittest.TestCase):
     def test_no_token_sends_no_header(self):
-        args = self.lookup("o/r", token=None)
-        self.assertNotIn("-H", args)
+        args, config = self.lookup("o/r", token=None)
+        self.assertEqual(config.strip(), "")
         self.assertEqual(args[-1],
                          "https://api.github.com/repos/o/r/releases/tags/v1.0")
 
     def test_token_goes_to_github(self):
-        args = self.lookup("o/r", token="secret")
-        self.assertIn("Authorization: Bearer secret", args)
+        args, config = self.lookup("o/r", token="secret")
+        self.assertEqual(config, 'header = "Authorization: Bearer secret"\n')
+        self.assertNotIn("secret", " ".join(args), "visible in ps")
 
     def test_token_stays_off_other_forges(self):
-        args = self.lookup("gitea.com/o/r", token="secret")
-        self.assertNotIn("-H", args)
+        args, config = self.lookup("gitea.com/o/r", token="secret")
+        self.assertNotIn("secret", config + " ".join(args))
         self.assertEqual(args[-1],
                          "https://gitea.com/api/v1/repos/o/r/releases/tags/v1.0")
 
@@ -66,11 +71,10 @@ class ForgeApiTests(unittest.TestCase):
                 env=env, capture_output=True, text=True, timeout=10,
             )
             self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertNotIn("unbound variable", result.stderr)
             self.assertEqual(result.stdout.strip(), ASSET)
             calls = (home / "curl-args").read_text().splitlines()
             self.assertEqual(len(calls), 1, calls)
-            return calls[0].split("\0")[:-1]
+            return calls[0].split("\0")[:-1], (home / "curl-config").read_text()
 
 
 if __name__ == "__main__":

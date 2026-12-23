@@ -894,9 +894,9 @@ name<TAB>owner/repo<TAB>asset-regex<TAB>[binaries]         # GitHub
 name<TAB>host/owner/repo<TAB>asset-regex<TAB>[binaries]    # Gitea host
 ```
 
-then add `name` to `BINTOOLS` in the `Makefile` (and `run.sh`), and to the lists
-in `scripts/status.sh` and `scripts/uninstall.sh` so `make check` and
-`make uninstall` know about it. `make outdated` reads `binaries.tsv` itself.
+then add `name` to `BINTOOLS` in the `Makefile` (and `run.sh`), and to the list
+in `scripts/status.sh` so `make check` knows about it. `make outdated` and
+`make uninstall` read `binaries.tsv` themselves.
 
 ## Shell integration
 
@@ -1027,7 +1027,13 @@ Everything else works the moment it's on `PATH`. Run `make check` to confirm.
 make uninstall   # removes the ~/bin binaries this repo installed
 ```
 
-That includes `screen`, `go`, the JDK and `rig`, along with their
+It goes by the install record, `~/bin/.installed.lock`, not by name, so a
+`~/bin/notify` or `~/bin/jdk-17/` of your own stays, just as `make install` left
+it alone. Anything that shares a name with a tool here but isn't in the record
+is listed, with the command that removes it: files of your own, tools installed
+before there was a record, and Go, JDK and screen trees that an upgrade replaced.
+
+What it removes includes `screen`, `go`, the JDK and `rig`, along with their
 `~/bin/screen-<version>/`, `~/bin/go-<version>/`, `~/bin/jdk-<release>/` and
 `~/bin/rig-<version>/` trees. R itself stays: it is rig's, it runs without rig,
 and the uninstall prints the one `rm -rf` that removes it, should you want that

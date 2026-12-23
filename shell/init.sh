@@ -23,9 +23,11 @@ if [ -n "$_ts_sh" ]; then
   fi
   [ "$_ts_starship" = 1 ] && command -v starship >/dev/null 2>&1 && eval "$(starship init $_ts_sh)"
   command -v zoxide   >/dev/null 2>&1 && eval "$(zoxide init $_ts_sh)"
+  # fzf before atuin: both bind Ctrl-R and the last one wins. This way atuin has
+  # it, and fzf keeps Ctrl-T and Alt-C (and Ctrl-R where atuin isn't installed).
+  command -v fzf      >/dev/null 2>&1 && eval "$(fzf --$_ts_sh 2>/dev/null)"
   command -v atuin    >/dev/null 2>&1 && eval "$(atuin init $_ts_sh)"
   command -v direnv   >/dev/null 2>&1 && eval "$(direnv hook $_ts_sh)"
-  command -v fzf      >/dev/null 2>&1 && eval "$(fzf --$_ts_sh 2>/dev/null)"
   # notify's hook: a command that runs for a minute or more notifies when it
   # finishes. Last, because in bash it has to be first in PROMPT_COMMAND to see
   # the command's exit status, and starship, atuin and direnv put themselves at

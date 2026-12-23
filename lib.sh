@@ -95,16 +95,16 @@ fetch() { curl -fL --retry 3 --connect-timeout 20 -o "$2" "$1"; }
 #                    does (tag_name, browser_download_url), so every caller
 #                    below works against either without knowing the difference.
 _forge_api() {
-  local repo="$1" path="$2" url; local -a auth=()
+  local repo="$1" path="$2" url conf=
   if [[ "$repo" == */*/* ]]; then
     url="https://${repo%%/*}/api/v1/repos/${repo#*/}/$path"
   else
     url="https://api.github.com/repos/$repo/$path"
-    [[ -n "${GITHUB_TOKEN:-}" ]] && auth=(-H "Authorization: Bearer $GITHUB_TOKEN")
+    [[ -n "${GITHUB_TOKEN:-}" ]] && conf="header = \"Authorization: Bearer $GITHUB_TOKEN\""
   fi
-  # ${a[@]+"${a[@]}"}, not "${a[@]}": before bash 4.4, set -u treats an empty
-  # array as unset, so the plain form dies "unbound variable" (RHEL 7's 4.2).
-  curl -fsSL ${auth[@]+"${auth[@]}"} "$url" \
+  # The token goes to curl as config through a pipe, never as an argument: ps
+  # shows a running command's arguments to every user on the host.
+  curl -fsSL -K <(printf '%s\n' "$conf") "$url" \
     || die "release API failed for $repo ($path) — rate-limited? for GitHub, export GITHUB_TOKEN"
 }
 
