@@ -72,6 +72,6 @@ pigz	conda	2.8
 gnu-coreutils	conda	9.12
 visidata	pip	3.5.1
 llm	pip	0.38
-screen	gnu	5.0.4
+screen	gnu	5.0.3
 go	go	go1.27.5
 openjdk	adoptium	21
