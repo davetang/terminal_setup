@@ -4,6 +4,7 @@ git, outdated.sh, run.sh and update.sh are the real ones. Only binary.sh, which
 would download, is a stand-in: it logs the tool and records the pinned version.
 """
 
+import json
 import os
 from pathlib import Path
 import shutil
@@ -172,6 +173,29 @@ class UpdateTests(unittest.TestCase):
         result, installs = self.update()
         self.assertEqual((result.returncode, installs), (0, []), result.stderr)
         self.assertIn("1 newer than their pin, left alone: FORCE=1 make fzf", result.stdout)
+
+    def test_conda_tools_installed_before_the_links_get_them(self):
+        base = self.root / "miniforge3"
+        for name in ("bin", "conda-meta"):
+            (base / name).mkdir(parents=True)
+        for name, text in (("conda", f"#!/bin/sh\necho '{base}'\n"), ("tmux", "#!/bin/sh\n"),
+                           ("python3", "#!/bin/sh\n")):
+            (base / "bin" / name).write_text(text)
+            (base / "bin" / name).chmod(0o755)
+        for name in ("tmux", "python3"):
+            (base / f"conda-meta/{name.rstrip('3')}-1.0-0.json").write_text(
+                json.dumps({"files": [f"bin/{name}"]}))
+        links = self.bin / "conda-tools"
+        # As in a shell where 'conda init' has activated base.
+        result, installs = self.update(CONDA_PREFIX=str(base))
+        self.assertEqual((result.returncode, installs), (0, []), result.stderr)
+        self.assertEqual([p.name for p in links.iterdir()], ["tmux"])
+        self.assertIn("are now linked in", result.stdout)
+        self.assertIn("python3, perl and openssl are the system's again", result.stdout)
+        self.assertIn("conda config --set auto_activate_base false", result.stderr)
+        result, _ = self.update(CONDA_PREFIX=str(base))
+        self.assertNotIn("are now linked in", result.stdout, "said it twice")
+        self.assertNotIn("auto_activate_base", result.stderr, "said it twice")
 
     def test_tldr_pages_are_refreshed_only_if_used(self):
         (self.bin / "tldr").write_text(FAKE_TLDR)

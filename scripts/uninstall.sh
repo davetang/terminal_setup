@@ -12,8 +12,9 @@
 # (screen-<version>/, go-<version>/, jdk-<release>/), and rig is a wrapper
 # around ~/bin/rig-<version>/rig; the recorded version's tree goes too, and so
 # does the record, which describes only what was in ~/bin.
-# Leaves conda tools (tree, pigz, coreutils among them), pip tools (visidata,
-# llm), Miniforge, ~/.oh-my-zsh and rc edits alone, and the R versions rig
+# Leaves conda tools (tree, pigz, coreutils among them) and their links in
+# ~/bin/conda-tools, pip tools (visidata, llm), Miniforge, ~/.oh-my-zsh and rc
+# edits alone, and the R versions rig
 # installed: they are rig's, and they run without it. The same goes for the
 # tools and Pythons uv installed under ~/.local/share/uv.
 set -euo pipefail
@@ -78,7 +79,7 @@ if (( ${#left[@]} )); then
 fi
 
 # --- what this never removes --------------------------------------------------
-warn "conda tools, visidata, llm, Miniforge and rc edits were left in place"
+warn "conda tools (linked in $CONDA_LINKS), visidata, llm, Miniforge and rc edits were left in place"
 warn "oh-my-zsh was left in ${ZSH:-$HOME/.oh-my-zsh} — 'uninstall_oh_my_zsh' removes it and restores ~/.zshrc"
 if compgen -G "$HOME/.local/share/rig/r/*" >/dev/null; then
   warn "R, installed by rig, was left in ~/.local/share/rig/r and still runs; to remove it too: rm -rf ~/.local/share/rig $BIN/R $BIN/Rscript $BIN/R-*  (your packages are in ~/R)"

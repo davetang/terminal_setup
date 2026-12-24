@@ -66,7 +66,7 @@ $(BINTOOLS):
 
 conda-tools: $(CONDATOOLS) ## Install the conda-forge tools (tmux, zsh, tree, pigz, coreutils, ...)
 
-$(CONDATOOLS): miniforge
+$(CONDATOOLS):
 	@$(ROOT)scripts/$@.sh
 
 pip-tools: $(PIPTOOLS) ## Install pip/pipx tools (visidata, llm)
@@ -106,7 +106,7 @@ termcheck: ## Install termcheck: what gets through to your own terminal, and the
 screen: ## Build GNU Screen 5 from source (24-bit colour; needs gcc + make)
 	@$(ROOT)scripts/screen.sh
 
-miniforge: ## Bootstrap Miniforge under ~/miniforge3 if no conda is present
+miniforge: ## Bootstrap Miniforge under ~/miniforge3 if you have no conda of your own
 	@$(ROOT)scripts/miniforge.sh
 
 setup: ## Wire ~/bin + tool init into your shell rc (idempotent)

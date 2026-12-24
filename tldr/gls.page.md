@@ -10,7 +10,7 @@
 
 - Everything the package installed, g-prefixed:
 
-`ls ~/miniforge3/bin/g* | head -40`
+`ls ~/bin/conda-tools/g* | head -40`
 
 - Confirm you are getting the new one, not the system's:
 

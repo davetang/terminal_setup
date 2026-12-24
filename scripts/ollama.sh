@@ -61,7 +61,7 @@ PY
   fi
 
   warn "no zstd found — installing zstd from conda-forge to unpack the release"
-  conda_install zstd
+  mamba_install zstd
   for z in "$HOME/miniforge3/bin/zstd" "${CONDA_BASE:+$CONDA_BASE/bin/zstd}"; do
     [[ -n "$z" && -x "$z" ]] && { ZDEC=("$z" -dc); return 0; }
   done

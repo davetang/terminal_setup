@@ -18,7 +18,7 @@
 #                prints, set against the pin's. sendcb, notify, showimg and
 #                termcheck print no version, so their file is compared with the
 #                pinned commit's copy (raw.githubusercontent.com, not the API).
-#   conda tools  conda's own list of the base environment
+#   conda tools  conda's own records of the base environment
 #   pip tools    the tool's --version
 # A tool on PATH that this repo didn't install (a distro's jq in /usr/bin, say)
 # is listed as elsewhere and never run: 'make install' skips those too, unless
@@ -52,19 +52,16 @@ tools+=("gnu-coreutils|conda|gls|coreutils||"
         "openjdk|adoptium|java|openjdk||make sdks"
         "rig|gh|rig|rig|r-lib/rig|make rig")
 
-# --- conda's list of the base environment ------------------------------------
-# Not _conda_setup: with no conda it bootstraps Miniforge, and a report should
-# install nothing.
+# --- what is in the base environment -----------------------------------------
+# conda keeps a <name>-<version>-<build>.json for each package. Not _conda_setup:
+# with no conda it bootstraps Miniforge, and a report should install nothing.
 declare -A conda_has=()
-condabin="$(command -v conda 2>/dev/null)"
-[[ -z "$condabin" && -x "$HOME/miniforge3/bin/conda" ]] && condabin="$HOME/miniforge3/bin/conda"
-if [[ -n "$condabin" ]]; then
-  while IFS=$'\t' read -r n v; do
-    [[ -n "$n" ]] && conda_has[$n]="$v"
-  done < <("$condabin" list -n base --json 2>/dev/null | python3 -c '
-import json, sys
-for p in json.load(sys.stdin):
-    print(p["name"] + "\t" + p["version"])' 2>/dev/null)
+if base="$(_conda_find && printf '%s' "$CONDA_BASE")"; then
+  for f in "$base"/conda-meta/*-*-*.json; do
+    [[ -e "$f" ]] || continue
+    f="${f##*/}"; f="${f%-*}"
+    conda_has[${f%-*}]="${f##*-}"
+  done
 fi
 
 # --- reading versions --------------------------------------------------------

@@ -28,11 +28,11 @@ ts_begin="# >>> terminal-setup >>>"   # the marker scripts/setup_shell.sh writes
 # --- prerequisites ------------------------------------------------------------
 have git || die "ohmyzsh: 'git' not found — Oh My Zsh is a git clone and needs it (apt/dnf install git)"
 
-# install.sh refuses to run without a zsh on PATH. A conda zsh is in
-# ~/miniforge3/bin, which is only on PATH after 'make setup' and a new shell,
+# install.sh refuses to run without a zsh on PATH. A conda zsh is linked in
+# ~/bin/conda-tools, which is only on PATH after 'make setup' and a new shell,
 # so find it and put it there for the length of this script.
 if ! have zsh; then
-  for z in "$BIN/zsh" "$HOME/miniforge3/bin/zsh"; do
+  for z in "$BIN/zsh" "$CONDA_LINKS/zsh" "$HOME/miniforge3/bin/zsh"; do
     [[ -x "$z" ]] && { PATH="$(dirname "$z"):$PATH"; export PATH; break; }
   done
 fi

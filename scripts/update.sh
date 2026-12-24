@@ -4,7 +4,8 @@
 #   1. git pull (fast-forward only), for the newest versions.lock
 #   2. reinstall the tools that aren't at their pin, as 'make outdated' finds
 #      them, and install the ones the pull added to the repo
-#   3. refresh this repo's tldr pages, if 'make tldr-pages' put them here before
+#   3. refresh the links to the conda-forge tools (conda_link in lib.sh)
+#   4. refresh this repo's tldr pages, if 'make tldr-pages' put them here before
 #
 # It moves no pins: 'make freeze' does that. What it leaves alone it lists at
 # the end: tools never installed here, or newer than their pin. One tool
@@ -31,6 +32,7 @@ if [[ "${1:-}" != --pulled ]]; then
   exit "$rc"
 fi
 old="${2:-}"
+no_links=; [[ -d "$CONDA_LINKS" ]] || no_links=1
 
 # --- 2. tools ----------------------------------------------------------------
 log "comparing what is installed with versions.lock…"
@@ -72,7 +74,23 @@ for t in ${todo[@]+"${todo[@]}"}; do
 done
 t=
 
-# --- 3. tldr pages -----------------------------------------------------------
+# --- 3. links to the conda-forge tools ---------------------------------------
+# An install refreshes them, so this is for tools that were there before them.
+if base="$(_conda_find 2>/dev/null && printf '%s' "$CONDA_BASE")"; then
+  ( CONDA_BASE="$base"; conda_link ) || failed+=(conda-tools)
+  if [[ -n "$no_links" && -d "$CONDA_LINKS" ]]; then
+    echo
+    log "the conda-forge tools are now linked in $CONDA_LINKS, which new shells have on PATH"
+    if [[ "$base" == "$HOME/miniforge3" ]]; then
+      log "that replaces all of $base/bin, so python3, perl and openssl are the system's again. For anything else you installed there: 'conda activate', or link it into $BIN"
+    fi
+    if [[ "${CONDA_PREFIX:-}" == "$base" ]]; then
+      warn "conda's base env is active in this shell. If 'conda init' does that in every shell, its python3 still comes first; to stop it: conda config --set auto_activate_base false"
+    fi
+  fi
+fi
+
+# --- 4. tldr pages -----------------------------------------------------------
 echo
 "$ROOTDIR/scripts/tldr_pages.sh" --refresh || failed+=(tldr-pages)
 

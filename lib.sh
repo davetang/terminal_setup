@@ -18,6 +18,7 @@ ROOTDIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 : "${FORCE:=0}"
 : "${LOCKFILE:=$ROOTDIR/versions.lock}"
 : "${RECORDFILE:=$BIN/.installed.lock}"   # what was installed; see record_install
+CONDA_LINKS="$BIN/conda-tools"             # the conda-forge tools; see conda_link
 
 # Per-process scratch dir, cleaned up on exit.
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/termsetup.XXXXXX")"
@@ -69,14 +70,17 @@ uv_bin() {
 
 # --- idempotency -------------------------------------------------------------
 # need <bin>: returns 0 if <bin> should be installed, 1 if it can be skipped.
-# Skips when the binary already exists in $BIN or on PATH, unless FORCE=1.
+# Skips when the binary already exists in $BIN, $CONDA_LINKS or on PATH, unless
+# FORCE=1.
 need() {
-  local bin="$1"
+  local bin="$1" d
   mkdir -p "$BIN"
   [[ "$FORCE" == 1 ]] && return 0
-  if [[ -x "$BIN/$bin" ]]; then
-    ok "$bin already in $BIN (FORCE=1 to reinstall)"; return 1
-  fi
+  for d in "$BIN" "$CONDA_LINKS"; do
+    if [[ -x "$d/$bin" ]]; then
+      ok "$bin already in $d (FORCE=1 to reinstall)"; return 1
+    fi
+  done
   if have "$bin"; then
     ok "$bin already on PATH: $(command -v "$bin") (FORCE=1 to shadow it in $BIN)"; return 1
   fi
@@ -364,21 +368,36 @@ _tsv_row() {
 }
 
 # --- conda-forge helpers (for tools with no clean static binary) -------------
-# _conda_setup: find the conda base env, bootstrapping Miniforge if there is no
-# conda. Sets the global CONDA_BASE to its path.
+# _conda_find: set the global CONDA_BASE to the base env the tools go into: that
+# of the conda on PATH if it is your own, else ~/miniforge3. A conda somebody
+# else set up (module load conda, /opt/conda) is read-only, or shared with people
+# who didn't ask for these tools. Returns 1 if there is no conda, 2 if there is
+# only somebody else's (CONDA_BASE names it). Installs nothing.
+_conda_find() {
+  local conda rc=1
+  for conda in "$(command -v conda || true)" "$HOME/miniforge3/bin/conda"; do
+    [[ -x "$conda" ]] || continue
+    CONDA_BASE="$("$conda" info --base)" && [[ -d "$CONDA_BASE" ]] \
+      || die "could not find the base env of $conda ('conda info --base' failed)"
+    if [[ -w "$CONDA_BASE/conda-meta" ]] \
+       && [[ -O "$CONDA_BASE/conda-meta" || "$CONDA_BASE" == "$HOME/miniforge3" ]]; then return 0; fi
+    rc=2
+  done
+  return "$rc"
+}
+
+# _conda_setup: _conda_find, bootstrapping Miniforge if you have no conda of
+# your own.
 _conda_setup() {
-  local conda
-  if have conda; then conda="$(command -v conda)"
-  else
-    conda="$HOME/miniforge3/bin/conda"
-    if [[ ! -x "$conda" ]]; then
-      warn "no conda found — bootstrapping Miniforge under ~/miniforge3"
-      "$ROOTDIR/scripts/miniforge.sh"
-      [[ -x "$conda" ]] || die "Miniforge bootstrap failed"
-    fi
-  fi
-  CONDA_BASE="$("$conda" info --base)" && [[ -d "$CONDA_BASE" ]] \
-    || die "could not find the base env of $conda ('conda info --base' failed)"
+  local rc=0
+  _conda_find || rc=$?
+  case "$rc" in
+    0) return 0 ;;
+    2) warn "the conda in $CONDA_BASE isn't yours to change — bootstrapping your own Miniforge under ~/miniforge3" ;;
+    *) warn "no conda found — bootstrapping Miniforge under ~/miniforge3" ;;
+  esac
+  "$ROOTDIR/scripts/miniforge.sh"
+  _conda_find || die "Miniforge bootstrap failed"
 }
 
 # _add_mamba: put mamba in a base env that has none: Miniforge before August
@@ -401,6 +420,78 @@ _add_mamba() {
   ok "mamba added to $CONDA_BASE"
 }
 
+# _conda_pkgs: print the packages whose commands belong on PATH: what each
+# scripts/<tool>.sh gives conda_install, plus visidata and llm, which come from
+# conda-forge where there is no pipx, uv or pip.
+_conda_pkgs() {
+  sed -nE 's/^conda_install ([^ ]+).*/\1/p' "$ROOTDIR"/scripts/*.sh
+  printf '%s\n' visidata llm
+}
+
+# conda_link: fill $CONDA_LINKS with links to the commands and man pages of the
+# _conda_pkgs that are in $CONDA_BASE. shell/init.sh puts that directory on PATH
+# rather than $CONDA_BASE/bin, whose python3, perl and openssl would replace the
+# system's in every shell. It always does the whole set, so it also catches the
+# tools that were installed before there were any links.
+conda_link() {
+  # shellcheck disable=SC2046  # one argument per package
+  python3 - "$CONDA_BASE" "$CONDA_LINKS" $(_conda_pkgs) <<'PY' \
+    || die "could not link the conda-forge tools into $CONDA_LINKS"
+import glob, json, os, re, shlex, sys
+
+base, links, packages = sys.argv[1], sys.argv[2], sys.argv[3:]
+MARKER = "# Written by terminal-setup (conda_link in lib.sh)."
+perl = os.path.join(base, "bin/perl")
+
+os.makedirs(links, exist_ok=True)  # even with nothing to link: init.sh looks for it
+wanted = set()
+for meta in glob.glob(glob.escape(base) + "/conda-meta/*.json"):
+    if os.path.basename(meta).rsplit("-", 2)[0] not in packages:  # <name>-<version>-<build>
+        continue
+    with open(meta) as f:
+        files = json.load(f)["files"]
+    for file in files:
+        folder, name = os.path.split(file)
+        if folder == "bin":
+            link = os.path.join(links, name)
+        elif folder.startswith("share/man/"):  # where man looks, given links on PATH
+            link = os.path.join(links, file)
+        else:
+            continue
+        source, new = os.path.join(base, file), link + ".new"
+        if not os.path.isfile(source):
+            continue
+        os.makedirs(os.path.dirname(link), exist_ok=True)
+        if os.path.lexists(new):
+            os.remove(new)
+        with open(source, "rb") as f:
+            env_perl = re.match(rb"#! ?/usr/bin/env perl\b", f.read(64))
+        if env_perl and os.path.exists(perl):
+            # GNU parallel and friends run the first perl on PATH. That was
+            # conda's; keep it, as the system's may lack modules, or be missing.
+            with open(new, "w") as f:
+                f.write("#!/bin/sh\n%s\nexec %s %s \"$@\"\n"
+                        % (MARKER, shlex.quote(perl), shlex.quote(source)))
+            os.chmod(new, 0o755)
+        else:
+            os.symlink(source, new)
+        os.replace(new, link)
+        wanted.add(link)
+
+# Drop what an upgrade or a removal left behind, and nothing of anybody else's.
+for folder, _, names in os.walk(links):
+    for name in names:
+        link = os.path.join(folder, name)
+        if os.path.islink(link):
+            stale = not os.path.exists(link)
+        else:
+            with open(link, "rb") as f:
+                stale = link not in wanted and MARKER.encode() in f.read(200)
+        if stale:
+            os.remove(link)
+PY
+}
+
 # mamba_install <spec>...: install from conda-forge into the base env.
 mamba_install() {
   _conda_setup
@@ -410,14 +501,16 @@ mamba_install() {
   # what mamba calls "base" moves with $MAMBA_ROOT_PREFIX.
   log "mamba install -p $CONDA_BASE -c conda-forge $*  (the base env)"
   "$CONDA_BASE/bin/mamba" install -y -p "$CONDA_BASE" -c conda-forge "$@"
+  conda_link
 }
 
 # conda_install <pkg> [<bin>]: install <pkg>, at its pin, from conda-forge.
+# Called at the start of a line in scripts/<tool>.sh, where _conda_pkgs finds it.
 conda_install() {
   local pkg="$1" bin="${2:-$1}"
   need "$bin" || return 0
   local ver spec="$pkg"; ver="$(lock_get "$pkg" conda)"
   [[ -n "$ver" ]] && spec="$pkg=$ver"
   mamba_install "$spec"
-  ok "$pkg installed with mamba ($CONDA_BASE/bin/$bin)"
+  ok "$pkg installed with mamba ($CONDA_LINKS/$bin, from $CONDA_BASE)"
 }

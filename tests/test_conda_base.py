@@ -60,11 +60,12 @@ class CondaBaseTests(unittest.TestCase):
             base, project, commands = (root / "base with spaces", root / "project",
                                        root / "commands with spaces")
             elsewhere = root / "other-mamba-root"
-            for directory in (base / "bin", project, commands, elsewhere):
+            for directory in (base / "bin", base / "conda-meta", project, commands,
+                              elsewhere):
                 directory.mkdir(parents=True)
             # An allowlist excludes host pip/pipx and installed tools, ensuring
             # both Python installers take their conda-forge fallback paths.
-            for command in ("bash", "dirname", "mktemp", "rm", "mkdir", "awk"):
+            for command in ("bash", "dirname", "mktemp", "rm", "mkdir", "awk", "sed"):
                 executable = shutil.which(command)
                 self.assertIsNotNone(executable, command)
                 (commands / command).symlink_to(executable)
@@ -93,7 +94,7 @@ class CondaBaseTests(unittest.TestCase):
             self.assertEqual(list(project.iterdir()), [], "Project environment changed")
             self.assertEqual(list(elsewhere.iterdir()), [], "Wrote to another mamba root")
             if package == "tmux":
-                self.assertIn(str(base / "bin" / "tmux"), result.stdout)
+                self.assertIn(f"from {base})", result.stdout)
 
 
 if __name__ == "__main__":

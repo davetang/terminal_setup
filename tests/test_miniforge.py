@@ -1,5 +1,6 @@
 """Check conda and mamba bootstrapping with isolated PATHs and fake downloads."""
 
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -19,7 +20,7 @@ class MiniforgeTests(unittest.TestCase):
         self.commands = self.root / "commands"
         self.commands.mkdir()
         for command in ("bash", "dirname", "mktemp", "rm", "mkdir", "awk",
-                        "uname", "cp", "chmod", "tar", "gzip"):
+                        "uname", "cp", "chmod", "tar", "gzip", "sed"):
             executable = shutil.which(command)
             self.assertIsNotNone(executable, command)
             (self.commands / command).symlink_to(executable)
@@ -44,7 +45,7 @@ cp "$TEST_MAMBA" "$TEST_BASE/bin/mamba"
         self.installer = self.root / "fake-installer.sh"
         self.write_script(self.installer, '''
 [[ "$1" == -b && "$2" == -p ]] || exit 1
-mkdir -p "$3/bin"
+mkdir -p "$3/bin" "$3/conda-meta"
 cp "$TEST_CONDA" "$3/bin/conda"
 cp "$TEST_MAMBA" "$3/bin/mamba"
 ''')
@@ -78,6 +79,11 @@ esac
         path.write_text("#!/usr/bin/env bash\n" + body)
         path.chmod(0o755)
 
+    @staticmethod
+    def make_base(path):
+        (path / "bin").mkdir(parents=True)
+        (path / "conda-meta").mkdir()
+
     def run_script(self, script):
         result = subprocess.run(
             [str(self.commands / "bash"), str(ROOT / script)],
@@ -104,7 +110,7 @@ esac
                          f"install -y -p {self.base} -c conda-forge tmux=1.2.3\n")
 
     def test_conda_without_mamba_gets_it_once(self):
-        (self.base / "bin").mkdir(parents=True)
+        self.make_base(self.base)
         shutil.copy2(self.conda, self.base / "bin/conda")
         result = self.run_script("deps.sh")
         self.assertIn("no mamba in", result.stderr)
@@ -117,6 +123,25 @@ esac
         self.run_script("scripts/tmux.sh")
         self.assertFalse(self.micromamba_download.exists(), "mamba added twice")
 
+    @unittest.skipIf(os.geteuid() == 0, "root can write anywhere")
+    def test_somebody_elses_conda_is_left_alone(self):
+        # 'module load conda', or an /opt/conda: on PATH, but not to be changed.
+        shared = self.root / "opt/conda"
+        self.make_base(shared)
+        self.write_script(shared / "bin/conda", f"echo '{shared}'\n")
+        self.write_script(shared / "bin/mamba", "echo changed the shared conda >&2; exit 1\n")
+        (self.commands / "conda").symlink_to(shared / "bin/conda")
+        (shared / "conda-meta").chmod(0o555)
+        result = self.run_script("deps.sh")
+        self.assertIn(f"the conda in {shared} isn't yours to change", result.stderr)
+        self.assertNotIn("conda available", result.stdout)
+        self.assertFalse(self.download.exists(), "the preflight installed something")
+        for _ in range(2):  # the second time, ~/miniforge3 is there to be found
+            self.run_script("scripts/tmux.sh")
+            self.check_install()
+            self.assertTrue(self.download.exists())
+            self.calls.unlink()
+
     def test_broken_conda_does_not_end_the_preflight(self):
         self.write_script(self.commands / "conda", "exit 1\n")
         result = self.run_script("deps.sh")
@@ -124,7 +149,7 @@ esac
         self.assertIn("python3", result.stdout)
 
     def test_existing_conda_is_reused(self):
-        (self.base / "bin").mkdir(parents=True)
+        self.make_base(self.base)
         shutil.copy2(self.mamba, self.base / "bin/mamba")
         for location in (self.commands / "conda", self.base / "bin/conda"):
             with self.subTest(location=location):

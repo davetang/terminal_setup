@@ -182,9 +182,11 @@ releases, so they are fetched at a pinned commit — see [sendcb](#sendcb),
 `tree`, `pigz` and `coreutils` have no static binary this setup can fetch (see
 [Tools not on GitHub](#tools-not-on-github) for `ncdu`), so they come from
 conda-forge, installed with `mamba` — see
-[mamba, not conda](#mamba-not-conda). If no `conda` is found, `make install`
-bootstraps Miniforge under `~/miniforge3` automatically. `visidata` and `llm`
-are pure Python: `pipx` → `uv tool install` → `pip --user` → conda fallback.
+[mamba, not conda](#mamba-not-conda) — and linked into `~/bin/conda-tools`; see
+[Conda's tools, not its Python](#condas-tools-not-its-python). If you have no
+`conda` of your own, `make install` bootstraps Miniforge under `~/miniforge3`
+automatically. `visidata` and `llm` are pure Python: `pipx` →
+`uv tool install` → `pip --user` → conda fallback.
 uv comes before pip because PEP 668 makes `pip install --user` refuse on
 Debian 12+ and Ubuntu 23.04+, and `make install` puts uv in place first. A
 `pipx` that is on `PATH` but no longer runs, typically after a Python upgrade,
@@ -195,12 +197,13 @@ it. `screen` is the one source build — see
 The last five rows are opt-in and deliberately outside `make install` — see
 [ollama, client only](#ollama-client-only),
 [Language toolchains](#language-toolchains-go-openjdk),
-[R, through rig](#r-through-rig) and [oh-my-zsh](#oh-my-zsh). `coreutils` is worth a word too: it installs
-conda-forge's **gnu-coreutils**, which is the same source built with
-`--program-prefix=g`. The unprefixed package would land in `~/miniforge3/bin`,
-which `shell/init.sh` puts ahead of `/usr/bin`, so every `ls`, `cp`, `mv` and
-`rm` in every shell — including the ones inside other people's scripts — would
-quietly become conda's build. `gls`, `gsort` and `gdate` cannot do that.
+[R, through rig](#r-through-rig) and [oh-my-zsh](#oh-my-zsh). `coreutils` is
+worth a word too: it installs conda-forge's **gnu-coreutils**, which is the same
+source built with `--program-prefix=g`. The unprefixed package would be linked
+into `~/bin/conda-tools`, which `shell/init.sh` puts ahead of `/usr/bin`, so
+every `ls`, `cp`, `mv` and `rm` in every shell — including the ones inside other
+people's scripts — would quietly become conda's build. `gls`, `gsort` and
+`gdate` cannot do that.
 
 ### mamba, not conda
 
@@ -214,6 +217,32 @@ has none, so the first conda-forge install adds it to the base env. A temporary
 avoided. It also updates a few base libraries (openssl, and python within its
 minor version); conda itself and your other envs stay as they are. `make deps`
 tells you beforehand if this is going to happen.
+
+### Conda's tools, not its Python
+
+`~/miniforge3/bin` holds far more than the tools installed here: a `python3`,
+`pip`, `perl`, `openssl`, `clear` and `tput` too. On `PATH`, those would replace
+the system's in every shell, and break scripts that count on them (a Perl
+script using a module from `apt`, say). So the commands of the tools in the table
+above, and their man pages, are linked into `~/bin/conda-tools`, and that is what
+`shell/init.sh` puts on `PATH`, along with `~/miniforge3/condabin` for `conda`
+and `mamba`. The links are refreshed by every conda-forge install and by
+`make update`. On a machine set up before there were links, `~/miniforge3/bin`
+stays on `PATH` until the first `make update`.
+
+- **To use the rest of the base env**, or something else you installed there, run
+  `conda activate`, or link that one command into `~/bin`.
+- **If your rc file has a `conda init` block**, conda activates base in every new
+  shell by itself, and `python3` is conda's again. This turns that off, and
+  `conda activate` still works:
+
+  ```sh
+  conda config --set auto_activate_base false
+  ```
+
+- **Which conda**: the one on `PATH` if it is your own, wherever it lives,
+  otherwise `~/miniforge3`. A conda somebody else set up (`module load conda`,
+  `/opt/conda`) is left alone, and you get a Miniforge of your own.
 
 ## ollama, client only
 
@@ -536,12 +565,7 @@ missing, and bakes in an rpath to its `lib/` so the binary finds them at run
 time. It locates that env through `conda info --base`, not `$CONDA_PREFIX`, which is
 empty whenever the base env isn't active in the shell running the build.
 
-Two consequences:
-
-- **Keep Miniforge.** This `screen` loads its libraries from `~/miniforge3/lib`.
-- **A conda-forge `screen` would shadow it.** `shell/init.sh` puts
-  `~/miniforge3/bin` ahead of `~/bin`, so a `screen` 4.8.0 installed there wins.
-  The build warns if it finds one; `mamba remove -n base screen` clears it.
+So **keep Miniforge**: this `screen` loads its libraries from `~/miniforge3/lib`.
 
 ## Language toolchains (go, openjdk)
 
@@ -863,8 +887,8 @@ openjdk     adoptium       21
 
   Every installer that writes to `~/bin` records what it installed in
   `~/bin/.installed.lock`, in `versions.lock`'s columns, and that record is the
-  installed side. conda tools come from `conda list` instead and pip tools from
-  their `--version`. A tool installed before the record existed is asked for
+  installed side. conda tools come from conda's own records instead and pip
+  tools from their `--version`. A tool installed before the record existed is asked for
   its `--version` and shown with a `~`; only its first dotted number is
   compared, and `FORCE=1 make <tool>` records it exactly. `sendcb`, `notify`,
   `showimg` and `termcheck` print no version, so a copy with no record is
@@ -912,7 +936,9 @@ in `scripts/status.sh` so `make check` knows about it. `make outdated` and
 `make setup` appends a small guarded block to `~/.bashrc` (and `~/.zshrc` if it
 exists) that sources `shell/init.sh`. That file:
 
-- puts `~/bin`, `~/.local/bin`, and `~/miniforge3/bin` on `PATH`;
+- puts `~/bin`, `~/.local/bin` and `~/bin/conda-tools` on `PATH`, and
+  `~/miniforge3/condabin` for `conda` and `mamba` (see
+  [Conda's tools, not its Python](#condas-tools-not-its-python));
 - initialises `starship`, `zoxide`, `atuin`, `direnv`, and `fzf` for bash/zsh;
 - loads notify's hook, so long commands notify when they finish (see
   [notify](#notify); `TS_NOTIFY_HOOK=0` turns it off);
@@ -1050,10 +1076,11 @@ too. `uv` goes but what it installed stays, for the same reason: tools and
 Pythons in `~/.local/share/uv`, with their commands in `~/.local/bin`. Run
 `uv tool uninstall --all` and `uv python uninstall --all` first to remove them.
 
-Conda tools (`tree`, `pigz` and `coreutils` among them), `visidata`, `llm`,
-Miniforge, `~/.oh-my-zsh` and your rc edits are left untouched (`pipx uninstall
-llm` or `uv tool uninstall llm`, remove `~/miniforge3`, run oh-my-zsh's own `uninstall_oh_my_zsh`, and drop
-the `# >>> terminal-setup >>>` block by hand if you want).
+Conda tools (`tree`, `pigz` and `coreutils` among them) and their links,
+`visidata`, `llm`, Miniforge, `~/.oh-my-zsh` and your rc edits are left untouched
+(`pipx uninstall llm` or `uv tool uninstall llm`, remove `~/bin/conda-tools` and
+`~/miniforge3`, run oh-my-zsh's own `uninstall_oh_my_zsh`, and drop the
+`# >>> terminal-setup >>>` block by hand if you want).
 
 ## Intentionally omitted
 
@@ -1072,5 +1099,6 @@ Deliberately **not** installed:
   `openjdk` are here because they are general toolchains rather than editor
   plumbing, and even they are opt-in. So is R, through [rig](#r-through-rig).
 
-To add any of them, drop a row in `binaries.tsv` (if it ships a Linux binary) or
-`mamba install -n base -c conda-forge <pkg>`.
+To add any of them, drop a row in `binaries.tsv` (if it ships a Linux binary).
+For one from conda-forge, write a `scripts/<tool>.sh` like `scripts/pv.sh`, and add
+its name to `CONDATOOLS` in the `Makefile` and `run.sh`.

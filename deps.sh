@@ -39,13 +39,14 @@ case ":$PATH:" in
 esac
 
 if have conda || [[ -x "$HOME/miniforge3/bin/conda" ]]; then
-  ok "conda available (for the conda-forge tools, and the libraries screen links)"
-  # conda is known to exist here, so _conda_setup only looks up its base env. In
-  # a subshell, so a conda that doesn't run is reported without ending the checks.
-  if base="$(_conda_setup && printf '%s' "$CONDA_BASE")"; then
-    if [[ -x "$base/bin/mamba" ]]; then ok "mamba in $base (installs the conda-forge tools)"
-    else warn "no mamba in $base — the first conda-forge install will add it, and update a few base libraries"; fi
-  fi
+  # In a subshell, so a conda that doesn't run is reported without ending the checks.
+  base="$(_conda_find; rc=$?; printf '%s' "${CONDA_BASE:-}"; exit "$rc")"
+  case $? in
+    0) ok "conda available (for the conda-forge tools, and the libraries screen links)"
+       if [[ -x "$base/bin/mamba" ]]; then ok "mamba in $base (installs the conda-forge tools)"
+       else warn "no mamba in $base — the first conda-forge install will add it, and update a few base libraries"; fi ;;
+    2) warn "the conda in $base isn't yours to change — 'make install' will bootstrap your own Miniforge for the conda-forge tools" ;;
+  esac
 else
   warn "no conda — 'make install' will bootstrap Miniforge for the conda-forge tools"
 fi

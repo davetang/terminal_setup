@@ -689,7 +689,7 @@ ncdu -o - ~/data | jq -r '..|objects|select(.dsize)|[.dsize,.name]|@tsv' \
 
 `make coreutils` installs conda-forge's **gnu-coreutils**: the same programs
 your system already has, one version newer, every name prefixed with `g`. The
-prefix is the point — `~/miniforge3/bin` sits ahead of `/usr/bin` on PATH, so
+prefix is the point — `~/bin/conda-tools` sits ahead of `/usr/bin` on PATH, so
 an unprefixed build would silently replace `ls`, `cp`, `mv` and `rm` for every
 shell and every script. Same convention Homebrew uses on macOS.
 
@@ -700,7 +700,7 @@ gsort --parallel=4 -T /scratch -k2,2n big.tsv   # sort on 4 cores
 gls --hyperlink=auto -l     # clickable paths, if the terminal supports it
 gcp --reflink=auto src dst  # share blocks instead of copying (btrfs, XFS, ZFS)
 gdate -d '2 weeks ago' +%Y-%m-%d
-ls ~/miniforge3/bin/g*      # everything the package installed
+ls ~/bin/conda-tools/g*     # everything the package installed
 ```
 
 ## Language toolchains (go, openjdk)

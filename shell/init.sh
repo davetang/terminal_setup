@@ -2,9 +2,18 @@
 # Sourced from ~/.bashrc / ~/.zshrc by 'make setup'. Safe for bash and zsh.
 
 # Put our no-root install dirs first on PATH.
+# ~/bin/conda-tools has a link to each conda-forge tool (conda_link in lib.sh),
+# and condabin has conda and mamba. Not ~/miniforge3/bin: its python3, perl and
+# openssl would replace the system's in every shell. That only happens where
+# 'make update' hasn't made the links yet, so that a 'git pull' on its own
+# doesn't take tmux away.
+if [ -d "$HOME/bin/conda-tools" ]; then
+  [ -d "$HOME/miniforge3/condabin" ] && case ":$PATH:" in *":$HOME/miniforge3/condabin:"*) ;; *) export PATH="$HOME/miniforge3/condabin:$PATH" ;; esac
+  case ":$PATH:" in *":$HOME/bin/conda-tools:"*) ;; *) export PATH="$HOME/bin/conda-tools:$PATH" ;; esac
+fi
 case ":$PATH:" in *":$HOME/bin:"*) ;; *) export PATH="$HOME/bin:$PATH" ;; esac
 [ -d "$HOME/.local/bin" ] && case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) export PATH="$HOME/.local/bin:$PATH" ;; esac
-[ -d "$HOME/miniforge3/bin" ] && case ":$PATH:" in *":$HOME/miniforge3/bin:"*) ;; *) export PATH="$HOME/miniforge3/bin:$PATH" ;; esac
+[ ! -d "$HOME/bin/conda-tools" ] && [ -d "$HOME/miniforge3/bin" ] && case ":$PATH:" in *":$HOME/miniforge3/bin:"*) ;; *) export PATH="$HOME/miniforge3/bin:$PATH" ;; esac
 
 # Which shell are we in?
 if [ -n "${ZSH_VERSION:-}" ]; then _ts_sh=zsh

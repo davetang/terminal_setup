@@ -28,7 +28,7 @@ py_ok() {
 _llm_bin() {
   local p
   p="$(command -v llm 2>/dev/null)" && { printf '%s\n' "$p"; return 0; }
-  for p in "$BIN/llm" "$HOME/.local/bin/llm" "$HOME/miniforge3/bin/llm"; do
+  for p in "$BIN/llm" "$HOME/.local/bin/llm" "$CONDA_LINKS/llm"; do
     [[ -x "$p" ]] && { printf '%s\n' "$p"; return 0; }
   done
   return 1
