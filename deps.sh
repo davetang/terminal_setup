@@ -31,7 +31,7 @@ else warn "no git — 'make ohmyzsh' will fail; nothing else needs it"; fi
 
 # A C compiler and make are only for screen, the one tool built from source.
 if (have gcc || have cc) && have make; then ok "C compiler + make (to build GNU Screen 5)"
-else warn "no C compiler and/or make — screen, the last install step, will fail (everything before it still installs)"; fi
+else warn "no C compiler and/or make — 'make install' will leave out screen, the one tool built from source"; fi
 
 case ":$PATH:" in
   *":$HOME/bin:"*) ok "\$HOME/bin is on PATH" ;;

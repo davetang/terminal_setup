@@ -76,19 +76,20 @@ fi
 
 # --- install ------------------------------------------------------------------
 # The tarball unpacks to a single top-level 'go/' directory.
-tar -xzf "$TMP/$file" -C "$TMP"
-[[ -x "$TMP/go/bin/go" ]] || die "go: no go/bin/go inside $file — the tarball layout changed"
+_stage
+tar -xzf "$TMP/$file" -C "$STAGE"
+[[ -x "$STAGE/go/bin/go" ]] || die "go: no go/bin/go inside $file — the tarball layout changed"
+_runs_here "$STAGE/go/bin/go" || cant "go: $file is no use on this host, so nothing was changed"
 
 dest="$BIN/go-${ver#go}"
 rm -rf "$dest"
-mv "$TMP/go" "$dest"
+mv "$STAGE/go" "$dest"
 
 for b in go gofmt; do
   [[ -x "$dest/bin/$b" ]] || die "go: $dest/bin/$b is missing after unpacking $file"
   ln -sfn "$dest/bin/$b" "$BIN/$b"
   ok "$b -> $BIN/$b"
 done
-_check_libc "$BIN/go"
 record_install go go "$ver"
 
 ok "$("$BIN/go" version)  (GOROOT $dest)"

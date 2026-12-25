@@ -44,8 +44,8 @@ if [[ "$FORCE" != 1 ]]; then
   done
 fi
 
-have make || die "screen: 'make' not found — GNU Screen is built from source and needs make and a C compiler (gcc)"
-have gcc || have cc || die "screen: no C compiler (gcc or cc) — GNU Screen is built from source and needs one"
+have make || cant "screen: 'make' not found, so it can't be built here — GNU Screen is built from source and needs make and a C compiler (gcc)"
+have gcc || have cc || cant "screen: no C compiler (gcc or cc), so it can't be built here — GNU Screen is built from source and needs one"
 
 ver="$(lock_get screen gnu)"
 if [[ -n "$ver" ]]; then
@@ -94,6 +94,7 @@ jobs="$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)"
 log "compiling  (make -j$jobs)"
 make -C "$src" -j"$jobs" > "$TMP/make.log" 2>&1 \
   || { tail -n 20 "$TMP/make.log" >&2; die "screen: make failed (output above)"; }
+_runs_here "$src/screen" || die "screen: it compiled, but doesn't run (above), so nothing was changed"
 
 # make install also tries to setuid-root the binary and to tic its terminfo
 # entry into /usr/lib/terminfo; Screen's Makefile prefixes both with '-', so
@@ -104,7 +105,6 @@ make -C "$src" install > "$TMP/install.log" 2>&1 \
 [[ -x "$dest/bin/screen" ]] || die "screen: make install left no $dest/bin/screen"
 
 ln -sfn "$dest/bin/screen" "$BIN/screen"
-_check_libc "$BIN/screen"
 ok "screen $(screen_version "$BIN/screen") -> $BIN/screen  (built into $dest)"
 record_install screen gnu "$ver"
 log "screen done — add 'truecolor on' to ~/.screenrc for 24-bit colour (new sessions only)"

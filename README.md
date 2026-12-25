@@ -58,7 +58,7 @@ Every target works with either `make <target>` or `./run.sh <target>`:
 | Target | Does |
 |--------|------|
 | `deps` | read-only preflight (checks prerequisites) |
-| `install` | `deps` + everything: binaries, conda tools, pip tools, sendcb, notify, showimg, termcheck, screen |
+| `install` | `deps` + everything: binaries, conda tools, pip tools, sendcb, notify, showimg, termcheck, screen; carries on past a tool that fails and lists it at the end |
 | `binaries` / `conda-tools` / `pip-tools` | install just one group |
 | `sdks` | `go` + `openjdk` — language toolchains, **not** in `install` |
 | `rig` | rig, the R version manager, in user mode (no R until `rig add`) — **not** in `install` |
@@ -89,9 +89,8 @@ below that.
 `make` is optional (use `./run.sh` instead), and a C compiler is not needed,
 with one exception: **screen** is built from source, so it needs both `make` and
 a C compiler (`gcc` or `cc`). Every other tool is a prebuilt binary or a
-conda/pip package, and screen is the last install step, so on a host without a
-compiler everything else is already installed when that step fails. `make deps`
-reports whether you have them.
+conda/pip package. On a host without a compiler `make install` leaves screen out
+and says so. `make deps` reports whether you have them.
 
 > GitHub's API allows 60 unauthenticated requests/hour, and a full install makes
 > ~40 (one per binary tool, except `tea`, which asks gitea.com). If you hit the
@@ -794,11 +793,12 @@ When a regex matches both a **musl** and a **glibc** build, the musl one wins.
 Upstream links its glibc builds against whatever libc the CI runner had — often
 newer than an LTS distro's — and the binary then fails at startup with
 ``version `GLIBC_2.xx' not found``. The musl builds are static and always run.
-After each install the binary is checked with `ldd`, so a tool that ships no
-static build is flagged straight away rather than at first use. That check
-resolves the symlink first: a binary whose RPATH is `$ORIGIN`-relative (the JDK
-launcher finding its `libjli.so`) would otherwise have `$ORIGIN` expanded to
-`~/bin` by `ldd` and be reported broken while running perfectly.
+
+**A build that can't run never replaces one that does.** Before a new version goes
+into `~/bin`, it is checked with `ldd` for a libc newer than yours, and started
+once, for a build meant for another CPU or architecture. If it fails, the reason
+is printed and the copy you have stays. `make install` and `make update` list
+such a tool as one this host can't have, separately from anything that failed.
 
 ### Tools not on GitHub
 
@@ -908,7 +908,8 @@ openjdk     adoptium       21
 
   Then run `make update` on each of the others. It pulls, reinstalls what isn't
   at its pin, installs tools the pull added, and refreshes the tldr pages if
-  `make tldr-pages` put them there before. A tool that fails doesn't stop the
+  `make tldr-pages` put them there before. A tool that fails, or that this host
+  can't run at its new pin, keeps the version it has and doesn't stop the
   rest. Tools you never installed, and any newer than their pin, are listed and
   left alone.
 - **Unpin** one tool by deleting its line (it falls back to latest); delete the

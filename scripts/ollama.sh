@@ -115,7 +115,10 @@ if [[ -z "$extracted" || ! -s "$d/$MEMBER" ]]; then
   sed 's/^/     /' "$TMP/tar.err" >&2
   die "ollama: could not extract $MEMBER from ${url##*/} (download interrupted, or the bundle layout changed) — nothing was installed"
 fi
-install -m 0755 "$d/$MEMBER" "$BIN/ollama"
+_stage
+install -m 0755 "$d/$MEMBER" "$STAGE/ollama"
+_runs_here "$STAGE/ollama" || cant "ollama: ${url##*/} is no use on this host, so nothing was changed"
+mv -fT "$STAGE/ollama" "$BIN/ollama"
 ok "ollama -> $BIN/ollama ($(du -h "$BIN/ollama" | cut -f1), client only — no serve runners)"
 record_install ollama gh "${tag:-$(_release_tag "$url")}"
 

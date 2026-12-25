@@ -9,7 +9,8 @@
 #
 # It moves no pins: 'make freeze' does that. What it leaves alone it lists at
 # the end: tools never installed here, or newer than their pin. One tool
-# failing doesn't stop the others; the exit status is 1 if any did.
+# failing doesn't stop the others; the exit status is 1 if any did. One that
+# this host can't have at its pin (see cant in lib.sh) keeps the version it has.
 set -euo pipefail
 source "$(cd "$(dirname "$0")/.." && pwd)/lib.sh"
 
@@ -66,11 +67,15 @@ done
 # Without this, Ctrl-C ends one slow install and the loop starts the next.
 t=
 trap 'echo; die "update: interrupted${t:+ during $t} — run it again to carry on"' INT
-updated=() failed=()
+updated=() failed=() cannot=()
 for t in ${todo[@]+"${todo[@]}"}; do
   echo
-  if FORCE=1 "$ROOTDIR/run.sh" "$t"; then updated+=("$t")
-  else warn "$t failed (above) — carrying on with the rest"; failed+=("$t"); fi
+  rc=0; FORCE=1 "$ROOTDIR/run.sh" "$t" || rc=$?
+  case "$rc" in
+    0)       updated+=("$t") ;;
+    "$CANT") cannot+=("$t") ;;
+    *)       warn "$t failed (above) — carrying on with the rest"; failed+=("$t") ;;
+  esac
 done
 t=
 
@@ -96,9 +101,10 @@ echo
 
 # --- what happened -----------------------------------------------------------
 if (( ${#updated[@]} )); then ok "updated ${#updated[@]}: ${updated[*]}"
-elif (( ${#failed[@]} == 0 )); then ok "nothing to update: every tool this repo installed here is at its pin"; fi
+elif (( ${#failed[@]} + ${#cannot[@]} == 0 )); then ok "nothing to update: every tool this repo installed here is at its pin"; fi
 (( ${#newer[@]} ))   && log "${#newer[@]} newer than their pin, left alone: FORCE=1 make ${newer[*]} goes back to the pin"
 (( ${#unknown[@]} )) && log "${#unknown[@]} with no version to compare, left alone: FORCE=1 make ${unknown[*]} reinstalls at the pin"
+(( ${#cannot[@]} ))  && log "${#cannot[@]} that this host can't have at their pin (each says why above), left as they were: ${cannot[*]}"
 (( ${#skipped[@]} )) && log "${#skipped[@]} not installed here: make ${skipped[*]}"
 if (( ${#failed[@]} )); then
   die "${#failed[@]} failed: FORCE=1 make ${failed[*]}"

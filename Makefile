@@ -55,26 +55,31 @@ update: ## Pull this repo, then bring the tools installed here up to their pins
 freeze: ## Pin every tool (TOOLS="fzf bat": only these) to its newest version -> versions.lock
 	@$(ROOT)scripts/freeze.sh
 
-install: deps binaries conda-tools pip-tools sendcb notify showimg termcheck screen ## Install the whole curated set
-	@echo
-	@echo "Done. Next: 'make setup' to wire your shell, then restart it."
+# The targets that install several tools are run.sh's, which carries on past one
+# that fails and lists them at the end; make would stop there.
+install: ## Install the whole curated set
+	@$(ROOT)run.sh install
 
-binaries: $(BINTOOLS) ## Install every ~/bin release-binary tool
+binaries: ## Install every ~/bin release-binary tool
+	@$(ROOT)run.sh binaries
 
 $(BINTOOLS):
 	@$(ROOT)scripts/binary.sh $@
 
-conda-tools: $(CONDATOOLS) ## Install the conda-forge tools (tmux, zsh, tree, pigz, coreutils, ...)
+conda-tools: ## Install the conda-forge tools (tmux, zsh, tree, pigz, coreutils, ...)
+	@$(ROOT)run.sh conda-tools
 
 $(CONDATOOLS):
 	@$(ROOT)scripts/$@.sh
 
-pip-tools: $(PIPTOOLS) ## Install pip/pipx tools (visidata, llm)
+pip-tools: ## Install pip/pipx tools (visidata, llm)
+	@$(ROOT)run.sh pip-tools
 
 $(PIPTOOLS):
 	@$(ROOT)scripts/$@.sh
 
-sdks: $(SDKTOOLS) ## Install the language toolchains (go, openjdk) — not in 'make install'
+sdks: ## Install the language toolchains (go, openjdk) — not in 'make install'
+	@$(ROOT)run.sh sdks
 
 $(SDKTOOLS):
 	@$(ROOT)scripts/$@.sh

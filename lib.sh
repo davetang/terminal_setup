@@ -20,9 +20,10 @@ ROOTDIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 : "${RECORDFILE:=$BIN/.installed.lock}"   # what was installed; see record_install
 CONDA_LINKS="$BIN/conda-tools"             # the conda-forge tools; see conda_link
 
-# Per-process scratch dir, cleaned up on exit.
+# Per-process scratch dir, cleaned up on exit, along with $STAGE (see _stage).
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/termsetup.XXXXXX")"
-trap 'rm -rf "$TMP"' EXIT
+STAGE=
+trap 'rm -rf "$TMP" ${STAGE:+"$STAGE"}' EXIT
 
 # --- logging -----------------------------------------------------------------
 if [[ -t 1 ]]; then
@@ -35,6 +36,13 @@ log()  { printf '%s==>%s %s\n'  "$_c_blue"   "$_c_reset" "$*"; }
 ok()   { printf '%s  ok%s %s\n' "$_c_green"  "$_c_reset" "$*"; }
 warn() { printf '%swarn%s %s\n' "$_c_yellow" "$_c_reset" "$*" >&2; }
 die()  { printf '%serror%s %s\n' "$_c_red"   "$_c_reset" "$*" >&2; exit 1; }
+
+# cant <message>: this host can't have the tool: too old a glibc, no compiler.
+# Nothing went wrong and trying again won't help, so 'make install' and 'make
+# update' mention it and don't count it as a failure. They know it by its exit
+# status, one that none of the commands run here use for anything else.
+CANT=110
+cant() { warn "$*"; exit "$CANT"; }
 
 have() { command -v "$1" >/dev/null 2>&1; }
 arch() { uname -m; }   # x86_64 on this host
@@ -302,45 +310,72 @@ install_binary() {
   fetch "$url" "$file"
 
   local d="$TMP/$name.d" b src extract_status
+  _stage
   if _extract "$file" "$d"; then
     for b in $bins; do
       src="$(_find_bin "$d" "$b")" || die "$name: binary '$b' not found inside ${url##*/}"
-      install -m 0755 "$src" "$BIN/$b"
-      _check_libc "$BIN/$b"
-      ok "$b -> $BIN/$b"
+      install -m 0755 "$src" "$STAGE/$b"
     done
   else
     extract_status=$?
     [[ "$extract_status" == 1 ]] || die "$name: failed to extract ${url##*/} — installation aborted"
     # Raw (uncompressed) binary asset.
-    install -m 0755 "$file" "$BIN/$first"
-    _check_libc "$BIN/$first"
-    ok "$first -> $BIN/$first"
+    bins="$first"
+    install -m 0755 "$file" "$STAGE/$first"
   fi
+  # All of a tool's binaries go in, or none do.
+  for b in $bins; do
+    _runs_here "$STAGE/$b" || cant "$name: ${url##*/} is no use on this host, so nothing was changed"
+  done
+  for b in $bins; do
+    mv -fT "$STAGE/$b" "$BIN/$b"
+    ok "$b -> $BIN/$b"
+  done
   record_install "$name" gh "${tag:-$(_release_tag "$url")}"
   log "$name done  (${url##*/})"
 }
 
-# _check_libc <path>: warn if a freshly installed binary can't resolve its
-# dynamic libraries here — nearly always a glibc older than the one it was
-# built against. Catches it now instead of at first use, when the message
-# ("version `GLIBC_2.xx' not found") shows up mid-session with no context.
-# Static builds report "not a dynamic executable" and pass.
-_check_libc() {
-  local p="$1" out
-  have ldd || return 0
-  # ldd has to see the real file, not the $BIN symlink pointing at it. A binary
-  # whose RPATH is $ORIGIN-relative — the JDK launcher finding its libjli.so,
-  # for one — has $ORIGIN expanded to the *symlink's* directory here, so ldd
-  # reports the tool's own libraries as "not found". At run time the loader
-  # expands $ORIGIN from /proc/self/exe, i.e. the resolved path, and finds
-  # them. Without this the warning below fires on a tool that runs perfectly.
-  have readlink && p="$(readlink -f "$p" 2>/dev/null || printf '%s' "$1")"
-  out="$(ldd "$p" 2>&1 || true)"
-  grep -q 'not found' <<<"$out" || return 0
-  warn "$(basename "$p") cannot run on this host:"
-  grep 'not found' <<<"$out" | sed 's/^/     /' >&2
-  warn "this release has no build for our libc ($(ldd --version 2>/dev/null | head -1)) — pin an older version in versions.lock, or install it from conda-forge"
+# _stage: set $STAGE to a new directory in $BIN, to put a new version in until
+# _runs_here has passed it. In $BIN rather than $TMP because /tmp may forbid
+# running programs (noexec), and because moving it from there into place is then
+# a rename: a full disk or a Ctrl-C can't leave half a binary where a working
+# one was.
+_stage() {
+  mkdir -p "$BIN"
+  STAGE="$(mktemp -d "$BIN/.new.XXXXXX")"
+}
+
+# _runs_here <path>: 0 if this host can run the binary, otherwise 1, having said
+# why. For a new version, before it replaces anything. ldd tells whether it finds
+# its libraries: usually it is the glibc here that is older than the one it was
+# built against. Then it is started once, for what ldd can't tell: a build for
+# another architecture, a missing loader, an instruction this CPU doesn't have.
+# What the tool makes of --version is its own business.
+# <path> must be the file itself, not a symlink to it: ldd looks for a library
+# that is $ORIGIN-relative (the JDK's libjli.so) next to the symlink.
+_runs_here() {
+  local p="$1" rc=0 line why=
+  # shellcheck disable=SC2016  # for that bash to expand
+  local -a run=(bash -c 'ulimit -c 0; exec "$0" --version' "$1")
+  if have ldd; then why="$( { ldd "$p" 2>&1 || true; } | grep 'not found' || true)"; fi
+  if [[ -z "$why" ]]; then
+    # Through bash, because timeout would hand a foreign binary to sh as a
+    # script. $TMP is $HOME, in case it writes a config file, and a crash must
+    # not leave a core dump in the directory you are in.
+    have timeout && run=(timeout 5 "${run[@]}")
+    HOME="$TMP" "${run[@]}" </dev/null >/dev/null 2>"$TMP/run.err" || rc=$?
+    case "$rc" in
+      126|127)             why="$(head -n 1 "$TMP/run.err")"; why="${why:-it cannot be started}" ;;
+      132|134|135|136|139) why="it crashes when started (SIG$(kill -l "$rc"))" ;;
+    esac
+  fi
+  [[ -n "$why" ]] || return 0
+  warn "this build of ${p##*/} cannot run here:"
+  why=${why//"$p: "/}; why="${why#line 1: }"   # where bash says it is
+  while read -r line; do printf '     %s\n' "$line" >&2; done <<<"$why"
+  [[ "$why" != *GLIBC_* ]] \
+    || warn "it needs a newer libc than ours ($(ldd --version 2>/dev/null | head -1)) — pin an older version in versions.lock, or install it from conda-forge"
+  return 1
 }
 
 # _find_bin <dir> <name>: locate the right executable named <name> in an

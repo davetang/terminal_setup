@@ -130,11 +130,13 @@ tar -xzf "$file" -C "$TMP"
 # rig-linux-x86_64-0.10.0.tar.gz and rig-linux-aarch64-0.10.0.tar.gz -> 0.10.0
 ver="${url##*/}"; ver="${ver%.tar.gz}"; ver="${ver##*-}"
 [[ "$ver" =~ ^[0-9][0-9.]*$ ]] || die "rig: could not read a version from ${url##*/}"
+_stage
+install -m 0755 "$TMP/bin/rig" "$STAGE/rig"
+_runs_here "$STAGE/rig" || cant "rig: ${url##*/} is no use on this host, so nothing was changed"
 dest="$BIN/rig-$ver"
 rm -rf "$dest"
 mkdir -p "$dest"
-install -m 0755 "$TMP/bin/rig" "$dest/rig"
-_check_libc "$dest/rig"
+mv "$STAGE/rig" "$dest/rig"
 
 # rm first: writing to a symlink would overwrite whatever it points at.
 rm -f "$BIN/rig"

@@ -21,6 +21,7 @@ set -euo pipefail
 source "$(cd "$(dirname "$0")/.." && pwd)/lib.sh"
 echo "$1 FORCE=$FORCE" >> "$HOME/installs"
 [[ "$1" != "${TEST_FAIL:-}" ]] || die "pretend download failure"
+[[ "$1" != "${TEST_CANT:-}" ]] || cant "pretend old glibc"
 # Like mamba, this catches Ctrl-C and exits with an ordinary error.
 [[ "$1" != "${TEST_HANG:-}" ]] || python3 -c '
 import pathlib, sys, time
@@ -127,6 +128,16 @@ class UpdateTests(unittest.TestCase):
         self.assertCountEqual(installs, ["bat FORCE=1", "sd FORCE=1", "fzf FORCE=1"])
         self.assertIn("1 failed: FORCE=1 make bat", result.stderr)
         self.assertIn("updated 2", result.stdout)
+
+    def test_what_this_host_cant_have_is_left_and_is_no_failure(self):
+        self.pins(fzf="v2.0", bat="v2.0", sd="v1.0", eza="v1.0")
+        self.commit("move pins")
+        result, installs = self.update(TEST_CANT="bat")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertCountEqual(installs, ["bat FORCE=1", "fzf FORCE=1"])
+        self.assertIn("1 that this host can't have at their pin", result.stdout)
+        self.assertIn("left as they were: bat", result.stdout)
+        self.assertIn("updated 1: fzf", result.stdout)
 
     def test_ctrl_c_stops_the_whole_update(self):
         self.pins(fzf="v2.0", bat="v2.0", sd="v2.0", eza="v1.0")

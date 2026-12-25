@@ -78,10 +78,11 @@ fi
 # --- install ------------------------------------------------------------------
 # The tarball unpacks to one top-level directory named for the release, but the
 # name carries a '+' that varies by build, so find it rather than assume it.
-d="$TMP/jdk.d"; mkdir -p "$d"
-tar -xzf "$TMP/$file" -C "$d"
-top="$(find "$d" -mindepth 1 -maxdepth 1 -type d | head -1)"
+_stage
+tar -xzf "$TMP/$file" -C "$STAGE"
+top="$(find "$STAGE" -mindepth 1 -maxdepth 1 -type d | head -1)"
 [[ -n "$top" && -x "$top/bin/java" ]] || die "openjdk: no bin/java inside $file — the tarball layout changed"
+_runs_here "$top/bin/java" || cant "openjdk: $file is no use on this host, so nothing was changed"
 
 # Temurin names releases two ways: 'jdk-21.0.12.1+1' for Java 9 and up, but
 # 'jdk8u504-b01' for Java 8. Normalise both to one jdk-<version> directory, so
@@ -100,7 +101,6 @@ for b in "${BINS[@]}"; do
     warn "$b is not in this JDK ($release) — skipped"   # jshell arrived in Java 9
   fi
 done
-_check_libc "$BIN/java"
 record_install openjdk adoptium "$release"
 
 ok "$("$BIN/java" -version 2>&1 | head -1)  (JAVA_HOME $dest)"

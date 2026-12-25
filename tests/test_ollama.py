@@ -39,10 +39,10 @@ esac
 '''
 
 
-def bundle():
+def bundle(payload):
     data = io.BytesIO()
     with tarfile.open(fileobj=data, mode="w") as archive:
-        for name, content in (("bin/ollama", PAYLOAD),
+        for name, content in (("bin/ollama", payload),
                               ("lib/ollama/runner", b"\0" * 100_000)):
             member = tarfile.TarInfo(name)
             member.size = len(content)
@@ -67,7 +67,14 @@ class OllamaTests(unittest.TestCase):
                 self.assertEqual(binary.read_bytes(), OLD_BINARY)
                 self.assertEqual(record.read_text(), OLD_RECORD)
 
-    def run_installer(self, cut_at):
+    def test_build_that_cannot_run_keeps_existing(self):
+        result, binary, record = self.run_installer(None, b"#!/nonexistent/loader\n")
+        self.assertEqual(result.returncode, 110, result.stdout + result.stderr)
+        self.assertIn("nothing was changed", result.stderr)
+        self.assertEqual(binary.read_bytes(), OLD_BINARY)
+        self.assertEqual(record.read_text(), OLD_RECORD)
+
+    def run_installer(self, cut_at, payload=PAYLOAD):
         tmp = tempfile.TemporaryDirectory(prefix="ollama-test-")
         self.addCleanup(tmp.cleanup)
         home = Path(tmp.name)
@@ -83,7 +90,7 @@ class OllamaTests(unittest.TestCase):
         binary.chmod(0o755)
         record.write_text(OLD_RECORD)
         tarball = home / "bundle.tar"
-        tarball.write_bytes(bundle())
+        tarball.write_bytes(bundle(payload))
         lock = home / "versions.lock"
         lock.write_text("ollama\tgh\tv0.1.0\n")
         env = {"HOME": str(home), "PATH": f"{commands}:/usr/bin:/bin",
