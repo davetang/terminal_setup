@@ -34,45 +34,6 @@ _llm_bin() {
   return 1
 }
 
-# _plugin_args <llm>...: print the uv arguments, one per line, that ask for the
-# plugins of each of these llms again: by name if they came from PyPI, otherwise
-# from the same URL or checkout. It reads the metadata installed beside an llm
-# and never runs it, so one that a Python upgrade broke keeps its plugins too.
-_plugin_args() {
-  python3 - "$@" <<'PY'
-import glob, json, os, sys
-from importlib.metadata import distributions
-from urllib.parse import unquote, urlsplit
-
-# <prefix>/bin/llm goes with <prefix>/lib/python3*/site-packages, whether the
-# prefix is a uv or pipx venv (~/.local/bin/llm links into it), ~/.local or conda.
-prefixes = {os.path.dirname(os.path.dirname(os.path.realpath(p))) for p in sys.argv[1:]}
-sites = [site for prefix in prefixes
-         for site in glob.glob(glob.escape(prefix) + "/lib*/python3*/site-packages")]
-args = {}
-for dist in distributions(path=sites):
-    name = dist.metadata["Name"]
-    if name == "llm" or not any(e.group == "llm" for e in dist.entry_points):
-        continue
-    source = json.loads(dist.read_text("direct_url.json") or "{}")  # none from PyPI
-    url, vcs = source.get("url"), source.get("vcs_info")
-    if not url:
-        args[name] = ["--with", name]
-    elif source.get("dir_info", {}).get("editable"):
-        args[name] = ["--with-editable", unquote(urlsplit(url).path)]
-    else:
-        if vcs:
-            url = vcs["vcs"] + "+" + url
-            if vcs.get("requested_revision"):
-                url += "@" + vcs["requested_revision"]
-        if source.get("subdirectory"):
-            url += "#subdirectory=" + source["subdirectory"]
-        args[name] = ["--with", f"{name} @ {url}"]
-for name in sorted(args):
-    print(*args[name], sep="\n")
-PY
-}
-
 if need llm; then
   if ! py_ok; then
     warn "python3 $(python3 -V 2>&1 | awk '{print $2}') is too old for llm (needs >= 3.10) — installing from conda-forge"
@@ -82,24 +43,8 @@ if need llm; then
     [[ "$FORCE" == 1 ]] && pipx_args+=(--force)
     log "pipx ${pipx_args[*]} $pipspec"
     pipx "${pipx_args[@]}" "$pipspec"
-  elif uv="$(uv_bin)"; then
-    uv_args=(tool install)
-    [[ "$FORCE" == 1 ]] && uv_args+=(--force)
-    # uv builds a new venv for each version, without what 'llm install' put in
-    # the old one, so ask for those plugins as well. If one can't be had, uv
-    # stops before it touches the llm that is there. pipx and pip upgrade in place.
-    old=() hint=
-    for p in "$(_llm_bin || true)" "$HOME/.local/bin/llm"; do
-      if [[ -x "$p" ]]; then old+=("$p"); fi
-    done
-    if (( ${#old[@]} )); then
-      _plugin_args "${old[@]}" > "$TMP/plugins" \
-        || die "llm: could not read which plugins ${old[0]} has, so nothing was changed — to go on without them: uv tool uninstall llm, then make llm"
-      while IFS= read -r arg; do uv_args+=("$arg"); done < "$TMP/plugins"
-      [[ -s "$TMP/plugins" ]] && hint=" — if a plugin is in the way, 'llm uninstall <plugin>' drops it"
-    fi
-    log "uv ${uv_args[*]} $pipspec"
-    "$uv" "${uv_args[@]}" "$pipspec" || die "llm: uv could not install $pipspec (above)$hint"
+  elif uv_bin >/dev/null; then
+    uv_tool_install llm "$pipspec" "$(_llm_bin || true)" "$HOME/.local/bin/llm"
   elif have pip3 || have pip; then
     pip="$(command -v pip3 || command -v pip)"
     log "$pip install --user $pipspec"

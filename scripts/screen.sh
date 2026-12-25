@@ -73,7 +73,7 @@ fetch "$url" "$TMP/${url##*/}"
 tar -xzf "$TMP/${url##*/}" -C "$TMP"
 src="$TMP/screen-$ver"
 [[ -x "$src/configure" ]] || die "screen: no configure script inside ${url##*/}"
-dest="$BIN/screen-$ver"
+dest="$BIN/$(version_dir screen "$ver")"
 
 # A build is noisy, so each step logs to $TMP and shows the tail on failure
 # ($TMP is removed on exit, logs and all).
@@ -106,5 +106,5 @@ make -C "$src" install > "$TMP/install.log" 2>&1 \
 
 ln -sfn "$dest/bin/screen" "$BIN/screen"
 ok "screen $(screen_version "$BIN/screen") -> $BIN/screen  (built into $dest)"
-record_install screen gnu "$ver"
+record_tree screen gnu "$ver"
 log "screen done — add 'truecolor on' to ~/.screenrc for 24-bit colour (new sessions only)"

@@ -6,7 +6,8 @@
 # or ~/bin/jq that was there first, so this has to as well. A file with a name
 # this repo uses but no line in the record is left and listed, with the command
 # that removes it: it is your own, or was installed before the record existed,
-# or is a go, JDK or screen tree that an upgrade has replaced.
+# or is a go, JDK or screen tree that an upgrade left behind before those were
+# recorded too (channel "old"; see record_tree in lib.sh).
 #
 # screen, go and the JDK are symlinks into their own prefixes under ~/bin
 # (screen-<version>/, go-<version>/, jdk-<release>/), and rig is a wrapper
@@ -23,20 +24,17 @@ source "$(cd "$(dirname "$0")/.." && pwd)/lib.sh"
 # files_of <name> [<version>]: print what installing <name> puts in $BIN, one
 # per line. The tree is named for its version, so it needs the <version>.
 files_of() {
-  local bins="$1" v="${2:-}" b row tree=
+  local bins="$1" v="${2:-}" b row
   case "$1" in
     notify)  bins="notify notify-hook.sh" ;;
-    screen)  tree="screen-$v" ;;
-    go)      bins="go gofmt"; tree="go-${v#go}" ;;
-    # jdk-21.0.12.1+1 -> jdk-21.0.12.1+1, jdk8u504-b01 -> jdk-8u504-b01
-    openjdk) bins="java javac jar jshell"; v="${v#jdk-}"; tree="jdk-${v#jdk}" ;;
-    rig)     tree="rig-${v#v}" ;;
+    go)      bins="go gofmt" ;;
+    openjdk) bins="java javac jar jshell" ;;
     *)       if row="$(_tsv_row "$1")"; then
                IFS=$'\t' read -r _ _ _ bins <<<"$row"; bins="${bins:-$1}"
              fi ;;
   esac
   for b in $bins; do printf '%s\n' "$b"; done
-  [[ -z "$v" || -z "$tree" ]] || printf '%s\n' "$tree"
+  [[ -z "$v" ]] || version_dir "$1" "$v"
 }
 
 # --- what the record lists ----------------------------------------------------

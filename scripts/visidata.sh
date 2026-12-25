@@ -16,11 +16,8 @@ if use_pipx; then
   [[ "$FORCE" == 1 ]] && pipx_args+=(--force)
   log "pipx ${pipx_args[*]} $pipspec"
   pipx "${pipx_args[@]}" "$pipspec"
-elif uv="$(uv_bin)"; then
-  uv_args=(tool install)
-  [[ "$FORCE" == 1 ]] && uv_args+=(--force)
-  log "uv ${uv_args[*]} $pipspec"
-  "$uv" "${uv_args[@]}" "$pipspec"
+elif uv_bin >/dev/null; then
+  uv_tool_install visidata "$pipspec" "$(command -v vd || true)" "$HOME/.local/bin/vd"
 elif have pip3 || have pip; then
   pip="$(command -v pip3 || command -v pip)"
   log "$pip install --user $pipspec"

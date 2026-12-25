@@ -81,7 +81,7 @@ tar -xzf "$TMP/$file" -C "$STAGE"
 [[ -x "$STAGE/go/bin/go" ]] || die "go: no go/bin/go inside $file — the tarball layout changed"
 _runs_here "$STAGE/go/bin/go" || cant "go: $file is no use on this host, so nothing was changed"
 
-dest="$BIN/go-${ver#go}"
+dest="$BIN/$(version_dir go "$ver")"
 rm -rf "$dest"
 mv "$STAGE/go" "$dest"
 
@@ -90,7 +90,7 @@ for b in go gofmt; do
   ln -sfn "$dest/bin/$b" "$BIN/$b"
   ok "$b -> $BIN/$b"
 done
-record_install go go "$ver"
+record_tree go go "$ver"
 
 ok "$("$BIN/go" version)  (GOROOT $dest)"
 

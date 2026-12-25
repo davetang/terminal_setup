@@ -133,7 +133,7 @@ ver="${url##*/}"; ver="${ver%.tar.gz}"; ver="${ver##*-}"
 _stage
 install -m 0755 "$TMP/bin/rig" "$STAGE/rig"
 _runs_here "$STAGE/rig" || cant "rig: ${url##*/} is no use on this host, so nothing was changed"
-dest="$BIN/rig-$ver"
+dest="$BIN/$(version_dir rig "$ver")"
 rm -rf "$dest"
 mkdir -p "$dest"
 mv "$STAGE/rig" "$dest/rig"

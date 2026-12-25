@@ -316,10 +316,15 @@ llm install llm-ollama            # every model on your Ollama server
 llm models                        # what's available now
 ```
 
-Upgrades keep your plugins. uv builds a new environment for each version of llm,
-so `make llm` and `make update` read the plugins out of the old one and ask uv
-for them again. If one of them doesn't work with the new llm, uv says which and
-leaves the old install as it was.
+Upgrades keep your plugins, and any other package you added. uv builds a new
+environment for each version of llm, so `make llm` and `make update` look up what
+was added to the old one and ask uv for it again. If something doesn't work with
+the new llm, uv says what and leaves the old install as it was. The same goes for
+visidata, which needs a package for some formats (`openpyxl` for `.xlsx`, say):
+
+```sh
+uv tool install visidata --with openpyxl
+```
 
 `llm-ollama` reads the same `$OLLAMA_HOST` as the `ollama` client above, so
 pointing that one variable at your server gives you both the `ollama` CLI and
@@ -583,7 +588,10 @@ into its own prefix — `~/bin/go-<version>/`, `~/bin/jdk-<release>/` — and on
 the commands you actually type are symlinked into `~/bin`: `go` and `gofmt`,
 `java`, `javac`, `jar` and `jshell`. The rest of the JDK stays in
 `$JAVA_HOME/bin`. Both resolve their own symlink to find their home, so nothing
-breaks by being linked this way, and `GOROOT` never needs setting. `shell/init.sh`
+breaks by being linked this way, and `GOROOT` never needs setting. An upgrade
+leaves the version before in place, because something may still be running from
+it (a pipeline on another node of a cluster, say), and removes the ones before
+that, which this repo recorded installing. `shell/init.sh`
 does set `JAVA_HOME`, because Maven, Gradle and sbt read it rather than asking
 `java` where it lives.
 
@@ -961,6 +969,9 @@ exists) that sources `shell/init.sh`. That file:
   [notify](#notify); `TS_NOTIFY_HOOK=0` turns it off);
 - pins `BAT_THEME` so `bat` doesn't probe the terminal for its colours.
 
+If you move this repo, run `make setup` again from its new place: your shell can't
+load anything from the old one, and this points the block at the new one.
+
 **starship and oh-my-zsh themes are mutually exclusive.** starship assigns
 `PROMPT`/`RPROMPT` itself, and this block is sourced last, so it would always
 win. It is therefore skipped whenever `ZSH_THEME` is set — your theme stays,
@@ -1083,7 +1094,8 @@ It goes by the install record, `~/bin/.installed.lock`, not by name, so a
 `~/bin/notify` or `~/bin/jdk-17/` of your own stays, just as `make install` left
 it alone. Anything that shares a name with a tool here but isn't in the record
 is listed, with the command that removes it: files of your own, tools installed
-before there was a record, and Go, JDK and screen trees that an upgrade replaced.
+before there was a record, and Go, JDK and screen trees that upgrades left behind
+before those were recorded too.
 
 What it removes includes `screen`, `go`, the JDK and `rig`, along with their
 `~/bin/screen-<version>/`, `~/bin/go-<version>/`, `~/bin/jdk-<release>/` and

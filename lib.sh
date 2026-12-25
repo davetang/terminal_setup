@@ -76,6 +76,97 @@ uv_bin() {
   return 1
 }
 
+# _uv_extras <tool> <launcher>...: print the uv arguments, one per line, that ask
+# again for what was added to the <tool> that each <launcher> starts:
+#   - in a venv of its own (uv's, pipx's), every package that nothing else there
+#     needs, be it from --with, 'llm install' or 'uv pip install';
+#   - elsewhere (pip --user, conda), among packages that have nothing to do with
+#     it, only the ones that register as its plugins.
+# By name if a package came from PyPI, with any version limit uv was given for it,
+# otherwise from the same URL or checkout. It reads the metadata pip and uv leave
+# and never runs the tool, so it works for one that a Python upgrade broke.
+_uv_extras() {
+  python3 - "$@" <<'PY'
+import glob, json, os, re, sys
+from urllib.parse import unquote, urlsplit
+
+def read(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return f.read()
+    except FileNotFoundError:
+        return ""
+
+def key(name):
+    return re.sub(r"[-_.]+", "-", name).lower()
+
+tool, args = sys.argv[1], {}
+# <prefix>/bin/<tool> goes with <prefix>/lib/python3*/site-packages. What is in
+# ~/.local/bin is a link into a venv, or pip's own, and then ~/.local is the prefix.
+for prefix in {os.path.dirname(os.path.dirname(os.path.realpath(p))) for p in sys.argv[2:]}:
+    found, needed = {}, {key(tool), "pip", "setuptools", "wheel"}
+    for info in glob.glob(glob.escape(prefix) + "/lib*/python3*/site-packages/*.dist-info"):
+        head = read(info + "/METADATA").split("\n\n")[0]
+        name = re.search(r"^Name: *(\S+)", head, re.M)
+        if name:
+            found[name.group(1)] = info
+            for other, rest in re.findall(r"^Requires-Dist: *([\w.-]+)(.*)", head, re.M):
+                if not re.search(r"\bextra *==", rest):
+                    needed.add(key(other))
+    limits = {}
+    for name, rest in re.findall(r'\{ name = "([^"]+)"([^}]*)', read(prefix + "/uv-receipt.toml")):
+        extras = re.search(r'extras = \[([^]]*)\]', rest)
+        version = re.search(r'specifier = "([^"]*)"', rest)
+        limits[key(name)] = ("[%s]" % re.sub(r'[" ]', "", extras.group(1)) if extras else "") \
+            + (version.group(1) if version else "")
+    own_venv = os.path.exists(prefix + "/pyvenv.cfg")
+    for name, info in found.items():
+        plugin = re.search(r"^\[%s[].]" % re.escape(tool), read(info + "/entry_points.txt"), re.M)
+        if key(name) in needed or not (own_venv or plugin):
+            continue
+        source = json.loads(read(info + "/direct_url.json") or "{}")  # none from PyPI
+        url, vcs = source.get("url"), source.get("vcs_info")
+        if not url:
+            args[key(name)] = ["--with", name + limits.get(key(name), "")]
+        elif source.get("dir_info", {}).get("editable"):
+            args[key(name)] = ["--with-editable", unquote(urlsplit(url).path)]
+        else:
+            if vcs:
+                url = vcs["vcs"] + "+" + url
+                if vcs.get("requested_revision"):
+                    url += "@" + vcs["requested_revision"]
+            if source.get("subdirectory"):
+                url += "#subdirectory=" + source["subdirectory"]
+            args[key(name)] = ["--with", "%s @ %s" % (name, url)]
+for name in sorted(args):
+    print(*args[name], sep="\n")
+PY
+}
+
+# uv_tool_install <tool> <spec> <launcher>...: 'uv tool install <spec>', plus
+# whatever was added to the <tool> there is now, at one of the <launcher>s that
+# may exist. uv builds a new venv for each version, with only what it is asked
+# for. If it can't have all of it, it stops before it touches the old one. (pipx
+# and pip upgrade in place.)
+uv_tool_install() {
+  local tool="$1" spec="$2" uv p arg hint=; shift 2
+  local -a args=(tool install) there=()
+  uv="$(uv_bin)" || die "$tool: no uv"
+  [[ "$FORCE" == 1 ]] && args+=(--force)
+  for p; do if [[ -x "$p" ]]; then there+=("$p"); fi; done
+  if (( ${#there[@]} )); then
+    _uv_extras "$tool" "${there[@]}" > "$TMP/extras" \
+      || die "$tool: could not read what was added to ${there[0]}, so nothing was changed — to go on without it: uv tool uninstall $tool, then make $tool"
+    while IFS= read -r arg; do args+=("$arg"); done < "$TMP/extras"
+    if [[ -s "$TMP/extras" ]]; then
+      hint=" — if something you added is in the way, 'uv tool uninstall $tool' and then 'make $tool' leaves all of it out"
+      [[ "$tool" != llm ]] || hint=" — if a plugin is in the way, 'llm uninstall <plugin>' drops it"
+    fi
+  fi
+  log "uv ${args[*]} $spec"
+  "$uv" "${args[@]}" "$spec" || die "$tool: uv could not install $spec (above)$hint"
+}
+
 # --- idempotency -------------------------------------------------------------
 # need <bin>: returns 0 if <bin> should be installed, 1 if it can be skipped.
 # Skips when the binary already exists in $BIN, $CONDA_LINKS or on PATH, unless
@@ -238,7 +329,8 @@ record_install() {
       echo "# installed.lock — what terminal-setup installed in this directory, written"
       echo "# by its installers and read by 'make outdated'. Columns as in versions.lock:"
       echo "# name <TAB> channel <TAB> version-or-tag. openjdk holds the exact Temurin"
-      echo "# release where versions.lock holds only its feature release."
+      echo "# release where versions.lock holds only its feature release. Channel \"old\" is"
+      echo "# a version from before that is still in this directory."
     fi
     printf '%s\t%s\t%s\n' "$1" "$2" "$3"
   } > "$tmp" && mv "$tmp" "$f"
@@ -247,6 +339,65 @@ record_install() {
 # installed_get <name> <channel>: print the recorded version of <name>, or
 # nothing if it was installed before the record existed (or not by this repo).
 installed_get() { _tsv_get "$RECORDFILE" "$1" "$2"; }
+
+# version_dir <tool> <version>: the directory in $BIN for that version of a tool
+# that has one per version.
+version_dir() {
+  local v="$2"
+  case "$1" in
+    go)      echo "go-${v#go}" ;;
+    # Temurin names Java 8 its own way: jdk-21.0.12.1+1, but jdk8u504-b01.
+    openjdk) v="${v#jdk-}"; echo "jdk-${v#jdk}" ;;
+    screen)  echo "screen-$v" ;;
+    rig)     echo "rig-${v#v}" ;;
+  esac
+}
+
+# _in_use <dir>: is a program from it running on this machine? With find, because
+# not every readlink goes on past a process it may not look at (Ubuntu 26.04's
+# doesn't).
+_in_use() {
+  [[ -n "$(find /proc/[0-9]*/exe -maxdepth 0 -lname "$(readlink -f "$1")/*" 2>/dev/null)" ]]
+}
+
+# _java_feature <release>: 21 for jdk-21.0.12.1+1, 8 for jdk8u504-b01.
+_java_feature() { local r="${1#jdk}"; r="${r#-}"; printf '%s' "${r%%[.u+]*}"; }
+
+# record_tree <tool> <channel> <version>: record_install for go, openjdk and
+# screen, which also clears out their old versions. The one before stays, on a
+# line of its own with channel "old": something may still be running from it,
+# perhaps on another machine with the same home directory (a pipeline's Java, a
+# screen session). Older ones go, unless they are in use here. A JDK only takes
+# the place of its own feature release: 17 stays next to 21.
+record_tree() {
+  local tool="$1" channel="$2" new="$3" v dir i kept=; local -a had=() keep=() strays=()
+  if [[ -f "$RECORDFILE" ]]; then
+    while IFS= read -r v; do had+=("$v"); done < <(awk -F'\t' -v n="$tool" '
+      $1==n && $2=="old" {print $3}   $1==n && $2!="old" {last=$3}   END {if (last) print last}' "$RECORDFILE")
+  fi
+  record_install "$tool" "$channel" "$new"
+  for (( i=${#had[@]}-1; i>=0; i-- )); do   # newest first
+    v="${had[i]}"; dir="$BIN/$(version_dir "$tool" "$v")"
+    [[ "$v" != "$new" && "$v" != */* && -d "$dir" ]] || continue
+    if [[ "$tool" == openjdk && "$(_java_feature "$v")" != "$(_java_feature "$new")" ]]; then
+      keep=("$v" ${keep[@]+"${keep[@]}"})
+    elif [[ -z "$kept" ]]; then kept=1; keep=("$v" ${keep[@]+"${keep[@]}"})
+    elif _in_use "$dir"; then
+      keep=("$v" ${keep[@]+"${keep[@]}"}); log "$dir is old, but something is running from it, so it stays"
+    else rm -rf "$dir"; ok "removed $dir  (the version before this one stays)"; fi
+  done
+  for v in ${keep[@]+"${keep[@]}"}; do printf '%s\told\t%s\n' "$tool" "$v" >> "$RECORDFILE"; done
+  # Those that upgrades left behind before they were recorded, or your own.
+  for dir in "$BIN/$(version_dir "$tool" "")"[0-9]*/; do
+    [[ -d "$dir" ]] || continue
+    dir="${dir%/}"
+    for v in "$new" ${keep[@]+"${keep[@]}"}; do [[ "$dir" != "$BIN/$(version_dir "$tool" "$v")" ]] || continue 2; done
+    strays+=("$dir")
+  done
+  if (( ${#strays[@]} )); then
+    log "also in $BIN, but not in its install record, so left alone. If none is yours or in use:$(printf ' %q' rm -rf "${strays[@]}")"
+  fi
+}
 
 # --- extraction (no unzip/bzip2/xz needed; Python fills the gaps) ------------
 # _extract <file> <destdir>: 0 means extracted, 1 means an unrecognised format

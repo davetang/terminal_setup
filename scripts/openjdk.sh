@@ -85,12 +85,8 @@ top="$(find "$STAGE" -mindepth 1 -maxdepth 1 -type d | head -1)"
 [[ -n "$top" && -x "$top/bin/java" ]] || die "openjdk: no bin/java inside $file — the tarball layout changed"
 _runs_here "$top/bin/java" || cant "openjdk: $file is no use on this host, so nothing was changed"
 
-# Temurin names releases two ways: 'jdk-21.0.12.1+1' for Java 9 and up, but
-# 'jdk8u504-b01' for Java 8. Normalise both to one jdk-<version> directory, so
-# the layout (and uninstall's jdk-[0-9]* glob) holds for either.
-ver="${release#jdk-}"   # 21.0.12.1+1  |  jdk8u504-b01
-ver="${ver#jdk}"        # 21.0.12.1+1  |  8u504-b01
-dest="$BIN/jdk-$ver"
+# One directory per release, jdk-<version>/, whichever way Temurin names it.
+dest="$BIN/$(version_dir openjdk "$release")"
 rm -rf "$dest"
 mv "$top" "$dest"
 
@@ -102,7 +98,7 @@ for b in "${BINS[@]}"; do
     warn "$b is not in this JDK ($release) — skipped"   # jshell arrived in Java 9
   fi
 done
-record_install openjdk adoptium "$release"
+record_tree openjdk adoptium "$release"
 
 ok "$("$BIN/java" -version 2>&1 | head -1)  (JAVA_HOME $dest)"
 log "openjdk done — export JAVA_HOME=$dest for Maven/Gradle; see shell/init.sh"
