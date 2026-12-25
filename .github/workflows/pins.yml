@@ -42,12 +42,13 @@ jobs:
           persist-credentials: false
 
       # Twice if need be: a second go only retries what failed, so a download that
-      # broke off once doesn't fail the week's check.
+      # broke off once doesn't fail the week's check. What fails twice is shown on
+      # the run's own page (::error::), and not only in the log.
       - name: Install the curated set
-        run: make install || make install
+        run: make install || make install 2>&1 | sed 's/^error /::error::/'
 
       - name: Install the opt-in tools
-        run: ./run.sh sdks rig ollama || ./run.sh sdks rig ollama
+        run: ./run.sh sdks rig ollama || ./run.sh sdks rig ollama 2>&1 | sed 's/^error /::error::/'
 
       # What a host can't run is no failure to 'make install', but it is one here.
       - name: Check that all of it is there, at its pin

@@ -33,18 +33,18 @@ jobs:
         if: matrix.bash == '4.2'
         run: |
           el7="$RUNNER_TEMP/el7"
-          mkdir -p "$el7/bin"
-          image="$(docker create centos:7)"
-          docker cp "$image:/usr/lib64" "$el7/lib64"
-          docker cp "$image:/usr/bin/bash" "$el7/bash"
+          mkdir -p "$el7/path"
+          # Not docker cp: these directories are read-only in the image, and it
+          # can't put files in a copy of one unless it runs as root.
+          docker run --rm centos:7 tar -cC /usr lib64 bin/bash | tar -xC "$el7"
           printf '#!/bin/sh\nexec "%s" --library-path "%s" "%s" "$@"\n' \
-            "$el7/lib64/ld-2.17.so" "$el7/lib64" "$el7/bash" > "$el7/bin/bash"
-          chmod +x "$el7/bin/bash"
-          "$el7/bin/bash" --version | grep 'version 4\.2\.'
+            "$el7/lib64/ld-2.17.so" "$el7/lib64" "$el7/bin/bash" > "$el7/path/bash"
+          chmod +x "$el7/path/bash"
+          "$el7/path/bash" --version | grep 'version 4\.2\.'
 
       - name: Run the tests
         run: |
-          if [ -d "$RUNNER_TEMP/el7" ]; then PATH="$RUNNER_TEMP/el7/bin:$PATH"; fi
+          if [ -d "$RUNNER_TEMP/el7" ]; then PATH="$RUNNER_TEMP/el7/path:$PATH"; fi
           python3 -m unittest discover -s tests -v
 
   shellcheck:
