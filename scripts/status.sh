@@ -50,7 +50,7 @@ for e in "${extras[@]}"; do
   # Only r-lib's rig counts: Debian's unrelated rig package, a random name and
   # address generator, puts one in /usr/games.
   if [[ "$t" == rig && -n "$p" ]]; then
-    if "$p" --version </dev/null 2>/dev/null | grep -q 'R Installation Manager'; then rig_ok=1
+    if "$p" --version </dev/null 2>/dev/null | grep 'R Installation Manager' >/dev/null; then rig_ok=1
     else p=; fi
   fi
   [[ "$t" == R && -z "$rig_ok" ]] && hint="make rig, then rig add release"

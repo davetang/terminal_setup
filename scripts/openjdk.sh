@@ -46,9 +46,10 @@ b = rels[0]["binary"]["package"]
 print("\t".join([rels[0]["release_name"], b["link"], b.get("checksum", "")]))
 PY
 
-row="$(curl -fsSL --retry 3 --connect-timeout 20 \
-        "$API/assets/latest/$feature/hotspot?os=$JDK_OS&architecture=$JDK_ARCH&image_type=jdk" \
-        | python3 "$TMP/pick_jdk.py")" \
+curl -fsSL --retry 3 --connect-timeout 20 -o "$TMP/jdk.json" \
+  "$API/assets/latest/$feature/hotspot?os=$JDK_OS&architecture=$JDK_ARCH&image_type=jdk" \
+  || die "openjdk: no answer from the Adoptium API for Java $feature (above) — it may be down, so try again later, or see $API/info/available_releases for what it builds"
+row="$(python3 "$TMP/pick_jdk.py" < "$TMP/jdk.json")" \
   || die "openjdk: Adoptium lists no $JDK_OS/$JDK_ARCH JDK for Java $feature — see $API/info/available_releases for what it builds"
 IFS=$'\t' read -r release url sha <<<"$row"
 

@@ -932,6 +932,22 @@ then add `name` to `BINTOOLS` in the `Makefile` (and `run.sh`), and to the list
 in `scripts/status.sh` so `make check` knows about it. `make outdated` and
 `make uninstall` read `binaries.tsv` themselves.
 
+## Tests
+
+```sh
+python3 -m unittest discover -s tests
+```
+
+They download nothing and install nothing outside a temporary directory. GitHub
+runs two workflows:
+
+- **tests**, on every push: the tests, with a current bash and with the 4.2 that
+  RHEL 7 has, and the pinned `shellcheck` over every script.
+- **pins**, every Monday and whenever `versions.lock` or `binaries.tsv` changes: a
+  real install of every pinned tool on Debian 12, `screen` compiled and the opt-in
+  ones included. It fails if a download has gone or been renamed, a version
+  doesn't build, or a build needs a newer system than that.
+
 ## Shell integration
 
 `make setup` appends a small guarded block to `~/.bashrc` (and `~/.zshrc` if it

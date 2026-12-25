@@ -162,7 +162,7 @@ for row in "${tools[@]}"; do
   pin="$(lock_get "$name" "$ch")"
 
   # where: ours, elsewhere, or empty when it isn't installed at all
-  where= iv= mark= exact=1 differs=
+  where='' iv='' mark='' exact=1 differs=''
   case "$ch" in
     conda)
       if [[ -n "${conda_has[$name]:-}" ]]; then where=ours; iv="${conda_has[$name]}"
@@ -187,7 +187,7 @@ for row in "${tools[@]}"; do
 
   # Once GitHub stops answering (the 60/hour limit), skip the rest of it
   # rather than print the same error forty times.
-  latest= on_github=
+  latest='' on_github=''
   [[ ( "$ch" == gh || "$ch" == git ) && "$repo" != */*/* ]] && on_github=1
   if [[ "$UPSTREAM" == 1 && -z "${on_github:+$gh_down}" ]]; then
     latest="$(upstream "$name" "$ch" "$repo" "$pin" "$iv")"

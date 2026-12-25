@@ -47,7 +47,7 @@ while [[ "$BIN" == */ ]]; do BIN="${BIN%/}"; done
 
 # is_rlib_rig <path>: true if <path> runs and is r-lib's rig (it says so in its
 # --version). stdin is closed in case <path> is something that reads it.
-is_rlib_rig() { "$1" --version </dev/null 2>/dev/null | grep -q 'R Installation Manager'; }
+is_rlib_rig() { "$1" --version </dev/null 2>/dev/null | grep 'R Installation Manager' >/dev/null; }
 
 # read_dirs <rig>: set mode, bdir and rroot from what `rig system dirs` reports.
 # Off a terminal rig logs [INFO] lines to stderr, so its output only shows if

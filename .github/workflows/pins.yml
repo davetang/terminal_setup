@@ -1,0 +1,57 @@
+# Can every version in versions.lock still be installed, and does it run on a
+# system that isn't the newest? A real install of all of it, because upstream can
+# rename a download (duckdb 2.0), need a newer glibc or stop compiling on an older
+# system (screen 5.0.4) without anything changing here.
+#
+# When the pins or the patterns change, to hear of a bad one before 'make update'
+# meets it on other machines; and weekly, for what changes upstream.
+name: pins
+
+on:
+  push:
+    paths:
+      - versions.lock
+      - binaries.tsv
+      - .github/workflows/pins.yml
+  schedule:
+    - cron: "23 6 * * 1" # Mondays, 06:23 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    name: install everything on Debian 12
+    runs-on: ubuntu-latest
+    container: debian:12
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    env:
+      # The runners share their addresses, and so GitHub's 60 lookups an hour.
+      GITHUB_TOKEN: ${{ github.token }}
+    steps:
+      # A compiler and make are for screen; the rest is what 'make deps' asks for.
+      - name: Install the prerequisites
+        run: apt-get update -q && apt-get install -qy ca-certificates curl gcc git libc6-dev make python3
+
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # Twice if need be: a second go only retries what failed, so a download that
+      # broke off once doesn't fail the week's check.
+      - name: Install the curated set
+        run: make install || make install
+
+      - name: Install the opt-in tools
+        run: ./run.sh sdks rig ollama || ./run.sh sdks rig ollama
+
+      # What a host can't run is no failure to 'make install', but it is one here.
+      - name: Check that all of it is there, at its pin
+        run: |
+          export PATH="$HOME/.local/bin:$HOME/bin:$HOME/bin/conda-tools:$PATH"
+          ./run.sh outdated | tee /tmp/report
+          awk '/^$/ { exit } NR > 2 { n++; if ($NF != "ok") bad = 1 } END { exit bad || !n }' /tmp/report
