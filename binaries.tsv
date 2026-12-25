@@ -50,7 +50,11 @@ direnv	direnv/direnv	direnv\.linux-amd64$
 #
 # --- project / dotfiles / misc ---
 just	casey/just	just-[0-9.]+-x86_64-unknown-linux-musl\.tar\.gz$
-chezmoi	twpayne/chezmoi	chezmoi_[0-9.]+_linux_amd64\.tar\.gz$
+# chezmoi's glibc builds need GLIBC_2.34 (RHEL 9, Ubuntu 22.04); the musl one is
+# static. It looks users and groups up in /etc/passwd and /etc/group only, so
+# where accounts come from LDAP or NIS, a template can't rely on
+# .chezmoi.username and .chezmoi.group.
+chezmoi	twpayne/chezmoi	chezmoi_[0-9.]+_linux-(musl|glibc)_amd64\.tar\.gz$
 # age encrypts files. The tarball unpacks to age/ with seven static Go binaries;
 # take the three commands and leave the four age-plugin-* ones: pq, tag and tagpq
 # only teach *older* age clients what v1.3+ does natively, and batchpass is the
